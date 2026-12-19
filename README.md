@@ -190,7 +190,7 @@ Configure backend environment variables in Render before deployment.
 B.Tech – Information Technology
 
 - GitHub: https://github.com/Isha4002
-- LinkedIn: [Add your LinkedIn profile URL]
+
 
 ---
 
