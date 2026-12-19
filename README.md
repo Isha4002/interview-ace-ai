@@ -1,398 +1,197 @@
-# 🚀 InterviewAce AI
+# InterviewAce AI 🚀
+### Your AI-Powered Interview Preparation Platform
 
-> An AI-Powered Interview Preparation Platform built using the MERN Stack to help students prepare for coding interviews, mock interviews, quizzes, resume analysis, and structured learning roadmaps.
+InterviewAce AI is an all-in-one interview preparation platform designed to help students and job seekers prepare for technical interviews. It combines AI-powered interview preparation, DSA practice, quizzes, and resume analysis in one place.
 
-<div align="center">
-
-![React](https://img.shields.io/badge/React-19-61DAFB?logo=react\&logoColor=white)
-![Node.js](https://img.shields.io/badge/Node.js-Backend-339933?logo=node.js\&logoColor=white)
-![Express](https://img.shields.io/badge/Express.js-API-000000?logo=express\&logoColor=white)
-![MongoDB](https://img.shields.io/badge/MongoDB-Database-47A248?logo=mongodb\&logoColor=white)
-![JWT](https://img.shields.io/badge/JWT-Authentication-000000?logo=jsonwebtokens\&logoColor=white)
-![Tailwind CSS](https://img.shields.io/badge/TailwindCSS-UI-06B6D4?logo=tailwindcss\&logoColor=white)
-![Vercel](https://img.shields.io/badge/Vercel-Deployed-000000?logo=vercel\&logoColor=white)
-![Render](https://img.shields.io/badge/Render-Backend-46E3B7?logo=render\&logoColor=white)
-
-</div>
+🌐 **Live Demo:** https://interview-ace-ai1.vercel.app/  
+💻 **GitHub Repository:** https://github.com/Isha4002/interview-ace-ai
 
 ---
 
-# 🔗 Live Links
+## ✨ Features
 
-### 🌐 Live Demo
+### 🤖 AI Interview Preparation
+- Practice technical interview questions with AI assistance.
+- Generate interview questions based on relevant topics.
+- Improve technical knowledge and interview readiness.
 
-https://interview-ace-ai-eight.vercel.app
+### 💻 DSA Practice
+- Practice Data Structures and Algorithms problems.
+- Solve coding questions using an integrated Monaco code editor.
+- Support for Java, Python, C++, and JavaScript.
+- Run code against custom input.
+- Submit solutions and view test results.
+- Track solved problems.
 
-### ⚙️ Backend API
+### 📝 Quiz Module
+- Attempt technical quizzes.
+- Test your knowledge across different subjects.
+- Review your quiz performance.
 
-https://interview-ace-ai-sd8f.onrender.com
+### 📄 AI Resume Analyzer
+- Analyze resumes using AI.
+- Get feedback and suggestions to improve your resume.
+- Identify areas for improvement.
 
-### 📂 GitHub Repository
+### 🔐 Authentication
+- User registration and login.
+- JWT-based authentication.
+- Protected routes for authenticated users.
 
-https://github.com/Isha4002/interview-ace-ai
-
----
-
-# 📌 Overview
-
-InterviewAce AI is a comprehensive full-stack interview preparation platform designed to help students and aspiring software engineers prepare effectively for technical interviews.
-
-The platform combines coding practice, AI-assisted interview preparation, quizzes, learning roadmaps, resume analysis, progress tracking, and user analytics into a single centralized dashboard.
-
-Instead of switching between multiple platforms, users can manage their complete interview preparation journey from one application.
-
----
-
-# ✨ Features
-
-## 🔐 Authentication System
-
-* User Registration
-* User Login
-* JWT Authentication
-* Protected Routes
-* Persistent User Sessions
-* Secure User Management
+### 📊 User Dashboard
+- Access interview preparation features.
+- Track learning and problem-solving progress.
+- Navigate between different preparation modules.
 
 ---
 
-## 💻 DSA Practice Module
+## 🛠️ Tech Stack
 
-* Curated Coding Questions
-* Topic-Based Learning
-* Difficulty Filtering
-* Search Functionality
-* Monaco Code Editor Integration
-* Multi-Language Support
-* Progress Tracking
-* Solved Questions Counter
-
-### Supported Languages
-
-* Java
-* Python
-* JavaScript
-* C++
+| Category | Technologies |
+|---|---|
+| Frontend | React.js, Vite |
+| Styling | Tailwind CSS |
+| Code Editor | Monaco Editor |
+| Backend | Node.js, Express.js |
+| Database | MongoDB, Mongoose |
+| AI Integration | Google Gemini API |
+| Authentication | JWT |
+| Code Execution | Judge0 API |
+| Deployment | Vercel, Render |
 
 ---
 
-## 🎤 Mock Interview System
-
-* Frontend Developer Interviews
-* Backend Developer Interviews
-* Full Stack Developer Interviews
-* Data Science Interviews
-* Interactive Interview Sessions
-* Timer-Based Mock Interviews
-* Interview Completion Tracking
-
----
-
-## 📝 Quiz Module
-
-* Technical MCQs
-* Interactive Quiz Interface
-* Score Calculation
-* Progress Tracking
-* Dashboard Statistics Integration
-
----
-
-## 📄 Resume Analyzer
-
-* Resume Upload Interface
-* ATS Style Evaluation
-* Resume Scoring
-* Skill Detection
-* Missing Skill Recommendations
-* Resume Strength Analysis
-* Improvement Suggestions
-
----
-
-## 🗺️ Learning Roadmaps
-
-Structured learning paths for:
-
-* Frontend Development
-* Backend Development
-* MERN Stack Development
-* Data Structures & Algorithms
-* Machine Learning
-* Interview Preparation
-
----
-
-## 📊 Analytics Dashboard
-
-Track preparation through:
-
-* DSA Problems Solved
-* Mock Interviews Completed
-* Quizzes Attempted
-* Daily Learning Streaks
-* Weekly Progress Graph
-* Activity Feed
-* Performance Overview
-
----
-
-## 👤 User Profile
-
-* Profile Management
-* Progress Overview
-* Learning Statistics
-* Account Information
-
----
-
-## ⚙️ Settings
-
-* Profile Updates
-* Account Preferences
-* User Management
-
----
-
-# 🏗️ System Architecture
+## 📁 Project Structure
 
 ```text
-React + Tailwind CSS
-          │
-          ▼
-     Express API
-          │
-          ▼
- JWT Authentication
-          │
-          ▼
- MongoDB Atlas
-          │
-          ▼
- User Analytics & Progress
-```
-
----
-
-# 🛠️ Tech Stack
-
-## Frontend
-
-* React.js
-* React Router DOM
-* Tailwind CSS
-* Axios
-* Monaco Editor
-* Recharts
-* React Icons
-
-## Backend
-
-* Node.js
-* Express.js
-* JWT Authentication
-* bcryptjs
-* dotenv
-* CORS
-
-## Database
-
-* MongoDB Atlas
-* Mongoose
-
-## Deployment
-
-* Vercel (Frontend)
-* Render (Backend)
-* MongoDB Atlas (Database)
-
----
-
-# 📂 Project Structure
-
-```text
-InterviewAce-AI
+InterviewAce-AI/
 │
-├── backend
-│   ├── config
-│   ├── controller
-│   ├── middleware
-│   ├── models
-│   ├── routes
-│   └── server.js
+├── backend/
+│   ├── config/
+│   ├── controllers/
+│   ├── middleware/
+│   ├── models/
+│   ├── routes/
+│   ├── server.js
+│   └── package.json
 │
-├── src
-│   ├── assets
-│   ├── components
-│   │   ├── Sidebar.jsx
-│   │   └── ProtectedRoute.jsx
-│   │
-│   ├── pages
-│   │   ├── Dashboard.jsx
-│   │   ├── Login.jsx
-│   │   ├── Signup.jsx
-│   │   ├── Profile.jsx
-│   │   ├── Settings.jsx
-│   │   ├── Practice.jsx
-│   │   ├── ProblemDetails.jsx
-│   │   ├── MockInterviews.jsx
-│   │   ├── InterviewSession.jsx
-│   │   ├── Quiz.jsx
-│   │   ├── QuizAttempt.jsx
-│   │   ├── Roadmaps.jsx
-│   │   ├── RoadmapDetails.jsx
-│   │   ├── ResumeAnalyzer.jsx
-│   │   ├── ResumeResult.jsx
-│   │   └── Progress.jsx
-│   │
+├── src/
+│   ├── api/
+│   ├── components/
+│   ├── data/
+│   ├── pages/
 │   ├── App.jsx
 │   └── main.jsx
 │
-├── public
+├── public/
+├── .env.example
 ├── package.json
-├── vite.config.js
+├── vercel.json
 └── README.md
 ```
 
 ---
 
-# 🚀 Installation
+## ⚙️ Installation and Setup
 
-## Clone Repository
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/Isha4002/interview-ace-ai.git
-
 cd interview-ace-ai
 ```
 
----
-
-## Frontend Setup
+### 2. Install Frontend Dependencies
 
 ```bash
 npm install
-
-npm run dev
 ```
 
----
-
-## Backend Setup
+### 3. Install Backend Dependencies
 
 ```bash
 cd backend
-
 npm install
-
-npm start
 ```
 
----
+### 4. Configure Environment Variables
 
-# 🔑 Environment Variables
-
-Create a `.env` file inside the backend directory.
+Create a `.env` file inside the `backend` directory:
 
 ```env
 PORT=5000
-
 MONGO_URI=your_mongodb_connection_string
-
 JWT_SECRET=your_jwt_secret
-
 GEMINI_API_KEY=your_gemini_api_key
 ```
 
----
+Configure the frontend API URL using a `.env` file in the project root:
 
-# 📸 Screenshots
-
-Add screenshots here after deployment.
-
-```md
-screenshots/
-├── landing-page.png
-├── dashboard.png
-├── dsa-practice.png
-├── mock-interview.png
-├── quiz.png
-├── resume-analyzer.png
+```env
+VITE_API_URL=http://localhost:5000/api
 ```
 
----
+Add any additional API credentials required by your backend integrations. Never commit real API keys or secrets to GitHub.
 
-# 📈 Future Enhancements
+### 5. Start the Backend
 
-* AI Generated Interview Questions
-* Real-Time Code Execution
-* Company Specific Interview Tracks
-* AI Resume Builder
-* Video Mock Interviews
-* Interview Performance Analytics
-* Leaderboards
-* Learning Recommendations
-* Coding Contest Platform
+From the `backend` directory:
 
----
+```bash
+npm start
+```
 
-# 🎯 Learning Outcomes
+### 6. Start the Frontend
 
-Through this project I gained practical experience in:
+Open another terminal in the project root:
 
-* Full Stack MERN Development
-* REST API Design
-* Authentication & Authorization
-* MongoDB Database Integration
-* Dashboard Development
-* Protected Routing
-* State Management
-* Responsive UI Design
-* Deployment & Hosting
-* Git & GitHub Workflow
-* Project Architecture Design
+```bash
+npm run dev
+```
+
+Open the local URL displayed by Vite in your browser.
 
 ---
 
+## 🌍 Deployment
 
+| Component | Platform |
+|---|---|
+| Frontend | Vercel |
+| Backend | Render |
+| Database | MongoDB Atlas |
 
+**Live Application:** https://interview-ace-ai1.vercel.app/
 
-# React + Vite
+Set the following frontend environment variable in Vercel:
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+```env
+VITE_API_URL=https://interview-ace-ai-backend-94kb.onrender.com/api
+```
 
-Currently, two official plugins are available:
-
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
-
-## React Compiler
-
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+Configure backend environment variables in Render before deployment.
 
 ---
 
+## 🔮 Future Improvements
+
+- Personalized AI interview feedback.
+- More DSA problems and topic-wise progress tracking.
+- Advanced coding analytics.
+- Improved resume scoring and recommendations.
+- Interview performance reports.
+
+---
 
 ## 👩‍💻 Author
 
-### Isha Pal
+**Isha Pal**
 
-Computer Science Student | MERN Stack Developer | Machine Learning Enthusiast
+B.Tech – Information Technology
 
-**GitHub:** https://github.com/Isha4002
-
-**Project Repository:** https://github.com/Isha4002/interview-ace-ai
+- GitHub: https://github.com/Isha4002
+- LinkedIn: [Add your LinkedIn profile URL]
 
 ---
 
-## ⭐ Support
-
-If you found this project useful, consider giving it a star on GitHub.
-
-It helps support future improvements and motivates continued development.
-
-⭐ Star the repository if you like the project!
+⭐ If you find this project useful, consider giving it a star!
