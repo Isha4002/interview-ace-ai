@@ -10,6 +10,8 @@ const connectDB = require("./config/db");
 
 const authRoutes = require("./routes/authRoutes");
 const interviewRoutes = require("./routes/interviewRoutes");
+const quizRoutes = require("./routes/quizRoutes");
+const resumeRoutes = require("./routes/resumeRoutes");
 
 const app = express();
 
@@ -27,8 +29,11 @@ app.get("/health", (req, res) => {
   });
 });
 
+// API Routes
 app.use("/api/auth", authRoutes);
 app.use("/api/interview", interviewRoutes);
+app.use("/api/quiz", quizRoutes);
+app.use("/api/resume", resumeRoutes);
 
 const startServer = async () => {
   try {

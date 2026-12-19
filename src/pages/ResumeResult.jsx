@@ -1,18 +1,90 @@
+
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Sidebar from "../components/Sidebar";
+
 import {
   FaCheckCircle,
   FaTimesCircle,
   FaLightbulb,
   FaChartLine,
+  FaArrowLeft,
 } from "react-icons/fa";
 
 function ResumeResult() {
-  const resumeName =
-    localStorage.getItem("resumeName") ||
-    "resume.pdf";
+  const navigate = useNavigate();
 
-  const score =
-    Math.floor(Math.random() * 16) + 85;
+  const [analysis, setAnalysis] = useState(null);
+  const [resumeName, setResumeName] = useState("resume.pdf");
+
+  useEffect(() => {
+    try {
+      const savedAnalysis = sessionStorage.getItem("resumeAnalysis");
+      const savedName = sessionStorage.getItem("resumeName");
+
+      if (savedAnalysis) {
+        setAnalysis(JSON.parse(savedAnalysis));
+      }
+
+      if (savedName) {
+        setResumeName(savedName);
+      }
+    } catch (error) {
+      console.error("Unable to load resume analysis:", error);
+    }
+  }, []);
+
+  if (!analysis) {
+    return (
+      <div className="bg-[#F8F7FC] min-h-screen">
+        <Sidebar />
+
+        <div className="ml-64 p-8">
+          <div className="bg-white rounded-3xl p-10 shadow text-center">
+            <h2 className="text-2xl font-bold">
+              No Resume Analysis Found
+            </h2>
+
+            <p className="text-gray-500 mt-3">
+              Please upload your resume and analyze it first.
+            </p>
+
+            <button
+              onClick={() => navigate("/resume")}
+              className="mt-6 bg-purple-600 text-white px-6 py-3 rounded-xl"
+            >
+              Go to Resume Analyzer
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const score = analysis.atsScore || 0;
+
+  const scoreColor =
+    score >= 80
+      ? "from-green-500 to-emerald-600"
+      : score >= 60
+      ? "from-yellow-500 to-orange-500"
+      : "from-red-500 to-rose-600";
+
+  const strength =
+    score >= 85
+      ? "Excellent Resume"
+      : score >= 70
+      ? "Strong Resume"
+      : score >= 50
+      ? "Good Resume"
+      : "Needs Improvement";
+
+  const strengths = analysis.strengths || [];
+  const weaknesses = analysis.weaknesses || [];
+  const skills = analysis.skills || [];
+  const missingSkills = analysis.missingSkills || [];
+  const suggestions = analysis.suggestions || [];
+  const sections = analysis.sectionAnalysis || {};
 
   return (
     <div className="bg-[#F8F7FC] min-h-screen">
@@ -22,19 +94,30 @@ function ResumeResult() {
 
         {/* Header */}
 
-        <h1 className="text-4xl font-bold mb-2">
-          Resume Analysis Result 📄
-        </h1>
+        <div className="flex items-center gap-4 mb-8">
 
-        <p className="text-gray-500 mb-8">
-          AI-powered resume evaluation and improvement suggestions.
-        </p>
+          <button
+            onClick={() => navigate("/resume")}
+            className="p-3 bg-white rounded-xl shadow hover:bg-purple-50"
+          >
+            <FaArrowLeft />
+          </button>
 
-        {/* Top Section */}
+          <div>
+            <h1 className="text-4xl font-bold mb-2">
+              Resume Analysis Result 📄
+            </h1>
+
+            <p className="text-gray-500">
+              AI-powered resume evaluation and improvement suggestions.
+            </p>
+          </div>
+
+        </div>
+
+        {/* Score and Summary */}
 
         <div className="grid md:grid-cols-2 gap-8">
-
-          {/* Score Card */}
 
           <div className="bg-white rounded-3xl shadow p-8">
 
@@ -44,7 +127,9 @@ function ResumeResult() {
 
             <div className="flex flex-col items-center">
 
-              <div className="w-40 h-40 rounded-full bg-gradient-to-r from-green-500 to-emerald-600 text-white flex items-center justify-center text-5xl font-bold shadow-lg">
+              <div
+                className={`w-40 h-40 rounded-full bg-gradient-to-r ${scoreColor} text-white flex items-center justify-center text-5xl font-bold shadow-lg`}
+              >
                 {score}
               </div>
 
@@ -53,22 +138,18 @@ function ResumeResult() {
               </p>
 
               <div className="mt-6 text-center">
-
                 <p className="text-gray-500">
                   Uploaded Resume
                 </p>
 
-                <p className="font-semibold">
+                <p className="font-semibold break-all">
                   {resumeName}
                 </p>
-
               </div>
 
             </div>
 
           </div>
-
-          {/* Summary */}
 
           <div className="bg-white rounded-3xl shadow p-8">
 
@@ -76,42 +157,49 @@ function ResumeResult() {
               Resume Summary
             </h2>
 
-            <div className="space-y-4">
+            <p className="text-gray-600 leading-relaxed mb-6">
+              {analysis.summary || "No summary available."}
+            </p>
 
-              <div className="flex items-center gap-3">
-                <FaCheckCircle className="text-green-500" />
-                <span>
-                  Strong MERN Stack Project Experience
-                </span>
-              </div>
+            <h3 className="font-bold text-lg mb-3">
+              Strengths
+            </h3>
 
-              <div className="flex items-center gap-3">
-                <FaCheckCircle className="text-green-500" />
-                <span>
-                  GitHub Portfolio Available
-                </span>
-              </div>
+            <div className="space-y-3">
 
-              <div className="flex items-center gap-3">
-                <FaCheckCircle className="text-green-500" />
-                <span>
-                  Technical Skills Well Listed
-                </span>
-              </div>
+              {strengths.map((item, index) => (
+                <div key={index} className="flex gap-3">
+                  <FaCheckCircle className="text-green-500 mt-1 shrink-0" />
+                  <span>{item}</span>
+                </div>
+              ))}
 
-              <div className="flex items-center gap-3">
-                <FaTimesCircle className="text-red-500" />
-                <span>
-                  Achievements Section Missing
-                </span>
-              </div>
+              {strengths.length === 0 && (
+                <p className="text-gray-500">
+                  No strengths identified.
+                </p>
+              )}
 
-              <div className="flex items-center gap-3">
-                <FaTimesCircle className="text-red-500" />
-                <span>
-                  Resume Summary Can Be Improved
-                </span>
-              </div>
+            </div>
+
+            <h3 className="font-bold text-lg mt-6 mb-3">
+              Weaknesses
+            </h3>
+
+            <div className="space-y-3">
+
+              {weaknesses.map((item, index) => (
+                <div key={index} className="flex gap-3">
+                  <FaTimesCircle className="text-red-500 mt-1 shrink-0" />
+                  <span>{item}</span>
+                </div>
+              ))}
+
+              {weaknesses.length === 0 && (
+                <p className="text-gray-500">
+                  No major weaknesses identified.
+                </p>
+              )}
 
             </div>
 
@@ -119,51 +207,30 @@ function ResumeResult() {
 
         </div>
 
-        {/* ATS Analysis */}
+        {/* Section Analysis */}
 
         <div className="bg-white rounded-3xl shadow p-8 mt-8">
 
           <h2 className="text-2xl font-bold mb-6">
-            ATS Analysis
+            Resume Section Analysis
           </h2>
 
-          <div className="grid md:grid-cols-3 gap-4">
+          <div className="grid md:grid-cols-2 gap-6">
 
-            <div className="bg-green-50 p-4 rounded-xl text-center">
+            {Object.entries(sections).map(([section, feedback]) => (
+              <div
+                key={section}
+                className="bg-purple-50 p-5 rounded-2xl"
+              >
+                <h3 className="font-bold capitalize text-purple-700 mb-2">
+                  {section}
+                </h3>
 
-              <h3 className="font-bold text-green-600">
-                Keywords
-              </h3>
-
-              <p className="text-2xl font-bold mt-2">
-                92%
-              </p>
-
-            </div>
-
-            <div className="bg-blue-50 p-4 rounded-xl text-center">
-
-              <h3 className="font-bold text-blue-600">
-                Formatting
-              </h3>
-
-              <p className="text-2xl font-bold mt-2">
-                88%
-              </p>
-
-            </div>
-
-            <div className="bg-orange-50 p-4 rounded-xl text-center">
-
-              <h3 className="font-bold text-orange-600">
-                Readability
-              </h3>
-
-              <p className="text-2xl font-bold mt-2">
-                90%
-              </p>
-
-            </div>
+                <p className="text-gray-600">
+                  {feedback}
+                </p>
+              </div>
+            ))}
 
           </div>
 
@@ -179,22 +246,20 @@ function ResumeResult() {
 
           <div className="flex flex-wrap gap-3">
 
-            {[
-              "React",
-              "Node.js",
-              "Express.js",
-              "MongoDB",
-              "Java",
-              "Python",
-              "Git",
-            ].map((skill) => (
-              <span
-                key={skill}
-                className="px-4 py-2 bg-purple-100 text-purple-700 rounded-full"
-              >
-                {skill}
-              </span>
-            ))}
+            {skills.length > 0 ? (
+              skills.map((skill, index) => (
+                <span
+                  key={index}
+                  className="px-4 py-2 bg-purple-100 text-purple-700 rounded-full"
+                >
+                  {skill}
+                </span>
+              ))
+            ) : (
+              <p className="text-gray-500">
+                No skills detected.
+              </p>
+            )}
 
           </div>
 
@@ -205,24 +270,25 @@ function ResumeResult() {
         <div className="bg-white rounded-3xl shadow p-8 mt-8">
 
           <h2 className="text-2xl font-bold mb-6">
-            Recommended Skills
+            Potential Skills to Develop
           </h2>
 
           <div className="flex flex-wrap gap-3">
 
-            {[
-              "System Design",
-              "Docker",
-              "CI/CD",
-              "Testing",
-            ].map((skill) => (
-              <span
-                key={skill}
-                className="px-4 py-2 bg-red-100 text-red-600 rounded-full"
-              >
-                {skill}
-              </span>
-            ))}
+            {missingSkills.length > 0 ? (
+              missingSkills.map((skill, index) => (
+                <span
+                  key={index}
+                  className="px-4 py-2 bg-red-100 text-red-600 rounded-full"
+                >
+                  {skill}
+                </span>
+              ))
+            ) : (
+              <p className="text-gray-500">
+                No additional skills suggested.
+              </p>
+            )}
 
           </div>
 
@@ -238,33 +304,18 @@ function ResumeResult() {
 
           <div className="space-y-4">
 
-            <div className="flex gap-3">
-              <FaLightbulb className="text-yellow-500 mt-1" />
-              <p>
-                Add measurable achievements and project impact.
-              </p>
-            </div>
+            {suggestions.map((suggestion, index) => (
+              <div key={index} className="flex gap-3">
+                <FaLightbulb className="text-yellow-500 mt-1 shrink-0" />
+                <p>{suggestion}</p>
+              </div>
+            ))}
 
-            <div className="flex gap-3">
-              <FaLightbulb className="text-yellow-500 mt-1" />
-              <p>
-                Include internship or leadership experience.
+            {suggestions.length === 0 && (
+              <p className="text-gray-500">
+                No suggestions available.
               </p>
-            </div>
-
-            <div className="flex gap-3">
-              <FaLightbulb className="text-yellow-500 mt-1" />
-              <p>
-                Add links to GitHub, LinkedIn and Portfolio.
-              </p>
-            </div>
-
-            <div className="flex gap-3">
-              <FaLightbulb className="text-yellow-500 mt-1" />
-              <p>
-                Optimize resume keywords for ATS systems.
-              </p>
-            </div>
+            )}
 
           </div>
 
@@ -276,22 +327,22 @@ function ResumeResult() {
 
           <div className="flex items-center gap-4">
 
-            <FaChartLine className="text-4xl" />
+            <FaChartLine className="text-4xl shrink-0" />
 
             <div>
-
               <h2 className="text-2xl font-bold">
-                Resume Strength Level
+                {strength}
               </h2>
 
               <p className="mt-2">
-                {score >= 95
-                  ? "Excellent resume. Ready for top internship and placement opportunities."
-                  : score >= 90
-                  ? "Strong resume with minor improvements needed."
-                  : "Good resume. Add more achievements and project impact to increase ATS score."}
+                {score >= 85
+                  ? "Your resume has a strong structure. Continue refining your achievements and project impact."
+                  : score >= 70
+                  ? "Your resume is looking strong, but some improvements could make it more effective."
+                  : score >= 50
+                  ? "Your resume has a good foundation. Focus on the improvement suggestions above."
+                  : "Your resume needs more work. Review the feedback and strengthen its content."}
               </p>
-
             </div>
 
           </div>

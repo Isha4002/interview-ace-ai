@@ -1,3 +1,4 @@
+
 const User = require("../models/User");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
@@ -29,16 +30,16 @@ const registerUser = async (req, res) => {
       { expiresIn: "7d" }
     );
 
-   const userResponse = {
-  _id: user._id,
-  name: user.name,
-  email: user.email,
-  role: user.role,
-  dsaSolved: user.dsaSolved,
-  mockInterviews: user.mockInterviews,
-  quizzesTaken: user.quizzesTaken,
-  streak: user.streak,
-};
+    const userResponse = {
+      _id: user._id,
+      name: user.name,
+      email: user.email,
+      role: user.role,
+      dsaSolved: user.dsaSolved,
+      mockInterviews: user.mockInterviews,
+      quizzesTaken: user.quizzesTaken,
+      streak: user.streak,
+    };
 
     res.status(201).json({
       success: true,
@@ -87,15 +88,15 @@ const loginUser = async (req, res) => {
       success: true,
       token,
       user: {
-  _id: user._id,
-  name: user.name,
-  email: user.email,
-  role: user.role,
-  dsaSolved: user.dsaSolved,
-  mockInterviews: user.mockInterviews,
-  quizzesTaken: user.quizzesTaken,
-  streak: user.streak,
-},
+        _id: user._id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+        dsaSolved: user.dsaSolved,
+        mockInterviews: user.mockInterviews,
+        quizzesTaken: user.quizzesTaken,
+        streak: user.streak,
+      },
     });
 
   } catch (error) {
@@ -105,6 +106,7 @@ const loginUser = async (req, res) => {
   }
 };
 
+// Get Logged-in User
 const getMe = async (req, res) => {
   try {
     res.status(200).json({
@@ -118,6 +120,7 @@ const getMe = async (req, res) => {
   }
 };
 
+// Update Profile
 const updateProfile = async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
@@ -145,6 +148,7 @@ const updateProfile = async (req, res) => {
         streak: updatedUser.streak,
       },
     });
+
   } catch (error) {
     res.status(500).json({
       message: error.message,
@@ -152,6 +156,7 @@ const updateProfile = async (req, res) => {
   }
 };
 
+// Update DSA Progress
 const updateDSAProgress = async (req, res) => {
   try {
     const user = await User.findById(req.user._id);
@@ -179,10 +184,81 @@ const updateDSAProgress = async (req, res) => {
   }
 };
 
+// Change Password
+const changePassword = async (req, res) => {
+  try {
+    const {
+      currentPassword,
+      newPassword,
+      confirmPassword,
+    } = req.body;
+
+    if (!currentPassword || !newPassword || !confirmPassword) {
+      return res.status(400).json({
+        message: "All password fields are required.",
+      });
+    }
+
+    if (newPassword.length < 8) {
+      return res.status(400).json({
+        message: "New password must contain at least 8 characters.",
+      });
+    }
+
+    if (newPassword !== confirmPassword) {
+      return res.status(400).json({
+        message: "New passwords do not match.",
+      });
+    }
+
+    if (currentPassword === newPassword) {
+      return res.status(400).json({
+        message: "New password must be different from current password.",
+      });
+    }
+
+    const user = await User.findById(req.user._id);
+
+    if (!user) {
+      return res.status(404).json({
+        message: "User not found.",
+      });
+    }
+
+    const isMatch = await bcrypt.compare(
+      currentPassword,
+      user.password
+    );
+
+    if (!isMatch) {
+      return res.status(400).json({
+        message: "Current password is incorrect.",
+      });
+    }
+
+    user.password = await bcrypt.hash(newPassword, 10);
+
+    await user.save();
+
+    return res.status(200).json({
+      success: true,
+      message: "Password changed successfully.",
+    });
+
+  } catch (error) {
+    console.error("Change password error:", error);
+
+    return res.status(500).json({
+      message: "Unable to change password.",
+    });
+  }
+};
+
 module.exports = {
   registerUser,
   loginUser,
   getMe,
   updateProfile,
-   updateDSAProgress,
+  updateDSAProgress,
+  changePassword,
 };

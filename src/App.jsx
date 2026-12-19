@@ -20,6 +20,8 @@ import RoadmapDetails from "./pages/RoadmapDetails";
 import Settings from "./pages/Settings";
 import ProtectedRoute from "./components/ProtectedRoute";
 
+import JobMatchResult from "./pages/JobMatchResult";
+
 function App() {
   return (
     <BrowserRouter>
@@ -164,6 +166,16 @@ function App() {
   element={
     <ProtectedRoute>
       <Settings />
+    </ProtectedRoute>
+  }
+/>
+
+
+<Route
+  path="/job-match-result"
+  element={
+    <ProtectedRoute>
+      <JobMatchResult />
     </ProtectedRoute>
   }
 />
