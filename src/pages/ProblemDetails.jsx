@@ -1,802 +1,781 @@
 
-import { useState, useEffect, useRef } from "react";
-import { useNavigate, useLocation } from "react-router-dom";
-import Sidebar from "../components/Sidebar";
+import { useEffect, useState } from "react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import Editor from "@monaco-editor/react";
 import API from "../api/api";
+import questions from "../data/questions";
 
-function QuizAttempt() {
+// Built-in descriptions for all 30 DSA problems.
+// These are used whenever Gemini is unavailable.
+const fallbackProblems = {
+  "Two Sum": {
+    description: "Given an array of integers nums and an integer target, return the indices of the two numbers whose sum equals target. You may assume that each input has exactly one solution, and you may not use the same element twice.",
+    examples: [
+      { input: "nums = [2,7,11,15], target = 9", output: "[0,1]", explanation: "nums[0] + nums[1] = 2 + 7 = 9." },
+      { input: "nums = [3,2,4], target = 6", output: "[1,2]", explanation: "nums[1] + nums[2] = 2 + 4 = 6." },
+    ],
+    constraints: ["2 <= nums.length <= 10⁴", "Each input has exactly one solution.", "Do not use the same element twice."],
+    hints: ["A brute-force solution checks every pair.", "Try using a HashMap to store previously seen numbers.", "For each number, search for target - number."]
+  },
+  "Best Time to Buy and Sell Stock": {
+    description: "You are given an array prices where prices[i] is the price of a stock on the ith day. Choose one day to buy and a different day in the future to sell. Return the maximum profit. If no profit is possible, return 0.",
+    examples: [
+      { input: "prices = [7,1,5,3,6,4]", output: "5", explanation: "Buy at 1 and sell at 6. Profit = 5." },
+      { input: "prices = [7,6,4,3,1]", output: "0", explanation: "No profitable transaction is possible." }
+    ],
+    constraints: ["1 <= prices.length <= 10⁵", "0 <= prices[i] <= 10⁴"],
+    hints: ["Track the minimum price seen so far.", "Calculate the profit at each day.", "Update the maximum profit."]
+  },
+  "Contains Duplicate": {
+    description: "Given an integer array nums, return true if any value appears at least twice. Return false if every element is distinct.",
+    examples: [
+      { input: "nums = [1,2,3,1]", output: "true", explanation: "The number 1 appears more than once." },
+      { input: "nums = [1,2,3,4]", output: "false", explanation: "All values are distinct." }
+    ],
+    constraints: ["1 <= nums.length <= 10⁵", "-10⁹ <= nums[i] <= 10⁹"],
+    hints: ["A HashSet can track values already visited.", "Compare the set size with the array length."]
+  },
+  "Product of Array Except Self": {
+    description: "Given an integer array nums, return an array answer where answer[i] is equal to the product of all elements of nums except nums[i]. You must solve it without using division and in O(n) time.",
+    examples: [
+      { input: "nums = [1,2,3,4]", output: "[24,12,8,6]", explanation: "Each position contains the product of all other elements." },
+      { input: "nums = [-1,1,0,-3,3]", output: "[0,0,9,0,0]", explanation: "The zero affects all products except its own position." }
+    ],
+    constraints: ["2 <= nums.length <= 10⁵", "The product of any prefix or suffix fits in a 32-bit integer."],
+    hints: ["Calculate prefix products.", "Calculate suffix products.", "Combine both products for each index."]
+  },
+  "Maximum Subarray": {
+    description: "Given an integer array nums, find the contiguous subarray with the largest sum and return its sum.",
+    examples: [
+      { input: "nums = [-2,1,-3,4,-1,2,1,-5,4]", output: "6", explanation: "The subarray [4,-1,2,1] has the largest sum, which is 6." },
+      { input: "nums = [1]", output: "1", explanation: "The only element is the answer." }
+    ],
+    constraints: ["1 <= nums.length <= 10⁵", "-10⁴ <= nums[i] <= 10⁴"],
+    hints: ["Use Kadane's algorithm.", "At each position, decide whether to extend the previous subarray or start a new one."]
+  },
+  "Merge Intervals": {
+    description: "Given an array of intervals where intervals[i] = [start, end], merge all overlapping intervals and return an array of non-overlapping intervals.",
+    examples: [
+      { input: "intervals = [[1,3],[2,6],[8,10],[15,18]]", output: "[[1,6],[8,10],[15,18]]", explanation: "[1,3] and [2,6] overlap, so they are merged." },
+      { input: "intervals = [[1,4],[4,5]]", output: "[[1,5]]", explanation: "Intervals sharing an endpoint are merged." }
+    ],
+    constraints: ["1 <= intervals.length <= 10⁴", "Intervals are represented as [start, end]."],
+    hints: ["Sort intervals by their starting point.", "Compare each interval with the last merged interval."]
+  },
+  "Median of Two Sorted Arrays": {
+    description: "Given two sorted arrays nums1 and nums2 of sizes m and n, return the median of the two sorted arrays. The overall time complexity must be O(log(m+n)).",
+    examples: [
+      { input: "nums1 = [1,3], nums2 = [2]", output: "2.0", explanation: "The merged array is [1,2,3]. Its median is 2." },
+      { input: "nums1 = [1,2], nums2 = [3,4]", output: "2.5", explanation: "The middle values are 2 and 3. Their average is 2.5." }
+    ],
+    constraints: ["0 <= m,n <= 1000", "1 <= m+n <= 2000", "Both arrays are sorted."],
+    hints: ["Use binary search on the smaller array.", "Find a partition that divides the combined arrays into two balanced halves."]
+  },
+  "Valid Anagram": {
+    description: "Given two strings s and t, return true if t is an anagram of s and false otherwise. An anagram contains exactly the same characters with the same frequencies.",
+    examples: [
+      { input: 's = "anagram", t = "nagaram"', output: "true", explanation: "Both strings contain the same characters with equal frequencies." },
+      { input: 's = "rat", t = "car"', output: "false", explanation: "The character frequencies are different." }
+    ],
+    constraints: ["1 <= s.length, t.length <= 5 * 10⁴", "Strings contain lowercase English letters."],
+    hints: ["Compare character frequencies.", "A frequency array of size 26 is sufficient for lowercase English letters."]
+  },
+  "Valid Palindrome": {
+    description: "Given a string s, determine whether it is a palindrome after converting uppercase letters to lowercase and removing all non-alphanumeric characters.",
+    examples: [
+      { input: '"A man, a plan, a canal: Panama"', output: "true", explanation: "After cleaning, the string reads the same forward and backward." },
+      { input: '"race a car"', output: "false", explanation: "The cleaned string is not a palindrome." }
+    ],
+    constraints: ["1 <= s.length <= 2 * 10⁵", "s consists of printable ASCII characters."],
+    hints: ["Use two pointers, one from each end.", "Skip characters that are not letters or digits.", "Compare characters without case sensitivity."]
+  },
+  "Longest Substring Without Repeating Characters": {
+    description: "Given a string s, find the length of the longest substring without repeating characters.",
+    examples: [
+      { input: '"abcabcbb"', output: "3", explanation: 'The longest substring is "abc".' },
+      { input: '"bbbbb"', output: "1", explanation: 'The longest substring is "b".' }
+    ],
+    constraints: ["0 <= s.length <= 5 * 10⁴", "s may contain letters, digits, symbols and spaces."],
+    hints: ["Use a sliding window.", "Track the last position of each character.", "Move the left pointer when a duplicate is found."]
+  },
+  "Longest Palindromic Substring": {
+    description: "Given a string s, return the longest palindromic substring in s. If multiple answers exist, any one of them is acceptable.",
+    examples: [
+      { input: '"babad"', output: '"bab"', explanation: '"aba" is also a valid answer.' },
+      { input: '"cbbd"', output: '"bb"', explanation: '"bb" is the longest palindrome.' }
+    ],
+    constraints: ["1 <= s.length <= 1000", "s consists of English letters and digits."],
+    hints: ["A palindrome expands equally around its center.", "Try each character and each gap between characters as a center."]
+  },
+  "Minimum Window Substring": {
+    description: "Given strings s and t, return the minimum-length substring of s that contains every character of t, including duplicate characters. Return an empty string if no such substring exists.",
+    examples: [
+      { input: 's = "ADOBECODEBANC", t = "ABC"', output: '"BANC"', explanation: '"BANC" is the smallest substring containing A, B and C.' },
+      { input: 's = "a", t = "a"', output: '"a"', explanation: "The entire string is the answer." }
+    ],
+    constraints: ["1 <= s.length, t.length <= 10⁵", "s and t consist of English letters."],
+    hints: ["Use a sliding window.", "Maintain character frequency counts.", "Shrink the window whenever all required characters are present."]
+  },
+  "Reverse Linked List": {
+    description: "Given the head of a singly linked list, reverse the list and return the new head.",
+    examples: [
+      { input: "head = [1,2,3,4,5]", output: "[5,4,3,2,1]", explanation: "The links between nodes are reversed." },
+      { input: "head = [1,2]", output: "[2,1]", explanation: "The two nodes exchange their order." }
+    ],
+    constraints: ["The number of nodes is between 0 and 5000.", "-5000 <= Node.val <= 5000"],
+    hints: ["Use three pointers: previous, current and next.", "Reverse each node's next pointer."]
+  },
+  "Merge Two Sorted Lists": {
+    description: "You are given the heads of two sorted linked lists. Merge them into one sorted linked list by rearranging the existing nodes and return its head.",
+    examples: [
+      { input: "list1 = [1,2,4], list2 = [1,3,4]", output: "[1,1,2,3,4,4]", explanation: "The nodes are merged in sorted order." },
+      { input: "list1 = [], list2 = [0]", output: "[0]", explanation: "The non-empty list is returned." }
+    ],
+    constraints: ["The total number of nodes is between 0 and 50.", "-100 <= Node.val <= 100", "Both lists are sorted in non-decreasing order."],
+    hints: ["Use a dummy node to simplify list construction.", "Compare the current nodes and attach the smaller one."]
+  },
+  "Linked List Cycle": {
+    description: "Given the head of a linked list, determine whether the linked list contains a cycle. A cycle exists when a node's next pointer points to a previously visited node.",
+    examples: [
+      { input: "head = [3,2,0,-4], pos = 1", output: "true", explanation: "The last node points back to the node at index 1." },
+      { input: "head = [1,2], pos = -1", output: "false", explanation: "There is no cycle." }
+    ],
+    constraints: ["The number of nodes is between 0 and 10⁴.", "-10⁵ <= Node.val <= 10⁵"],
+    hints: ["Use Floyd's slow and fast pointer algorithm.", "Move one pointer one step and the other two steps."]
+  },
+  "Add Two Numbers": {
+    description: "You are given two non-empty linked lists representing two non-negative integers. The digits are stored in reverse order, and each node contains one digit. Add the numbers and return the sum as a linked list.",
+    examples: [
+      { input: "l1 = [2,4,3], l2 = [5,6,4]", output: "[7,0,8]", explanation: "342 + 465 = 807, represented in reverse order." },
+      { input: "l1 = [0], l2 = [0]", output: "[0]", explanation: "0 + 0 = 0." }
+    ],
+    constraints: ["Each list contains at least one node.", "0 <= Node.val <= 9", "The numbers do not contain leading zeroes except zero itself."],
+    hints: ["Add corresponding digits.", "Keep track of the carry.", "Continue while either list or the carry remains."]
+  },
+  "LRU Cache": {
+    description: "Design a data structure that follows the Least Recently Used (LRU) cache policy. Implement get(key), which returns the value or -1, and put(key, value), which inserts or updates a value. Both operations should run in O(1) average time.",
+    examples: [
+      { input: "capacity = 2; put(1,1), put(2,2), get(1), put(3,3), get(2)", output: "1, -1", explanation: "Key 2 is evicted when key 3 is inserted." }
+    ],
+    constraints: ["1 <= capacity <= 3000", "0 <= key <= 10⁴", "0 <= value <= 10⁵"],
+    hints: ["Use a HashMap for O(1) lookup.", "Use a doubly linked list to maintain usage order.", "Move recently accessed nodes to the front."]
+  },
+  "Valid Parentheses": {
+    description: "Given a string containing only the characters '(', ')', '{', '}', '[' and ']', determine whether the input string is valid. Every opening bracket must be closed by the same type of bracket in the correct order.",
+    examples: [
+      { input: '"()"', output: "true", explanation: "The brackets are correctly matched." },
+      { input: '"([)]"', output: "false", explanation: "The closing brackets are in the wrong order." }
+    ],
+    constraints: ["1 <= s.length <= 10⁴", "s contains only bracket characters."],
+    hints: ["Use a stack.", "Push opening brackets.", "For each closing bracket, check the top of the stack."]
+  },
+  "Min Stack": {
+    description: "Design a stack that supports push, pop, top and getMin operations. All operations must run in O(1) time.",
+    examples: [
+      { input: "push(-2), push(0), push(-3), getMin(), pop(), top(), getMin()", output: "-3, 0, -2", explanation: "The minimum is updated after each operation." }
+    ],
+    constraints: ["-2³¹ <= val <= 2³¹ - 1", "Methods must run in constant time."],
+    hints: ["Maintain an additional stack of minimum values.", "Update the minimum whenever an element is pushed or popped."]
+  },
+  "Daily Temperatures": {
+    description: "Given an array of daily temperatures, return an array answer where answer[i] is the number of days you must wait after day i to get a warmer temperature. If there is no future warmer day, use 0.",
+    examples: [
+      { input: "temperatures = [73,74,75,71,69,72,76,73]", output: "[1,1,4,2,1,1,0,0]", explanation: "Each answer indicates the number of days until a warmer temperature." }
+    ],
+    constraints: ["1 <= temperatures.length <= 10⁵", "30 <= temperatures[i] <= 100"],
+    hints: ["Use a monotonic decreasing stack.", "Store indices rather than temperatures.", "Resolve previous days when a warmer temperature appears."]
+  },
+  "Binary Tree Inorder Traversal": {
+    description: "Given the root of a binary tree, return the inorder traversal of its node values. Inorder traversal visits the left subtree, then the root, then the right subtree.",
+    examples: [
+      { input: "root = [1,null,2,3]", output: "[1,3,2]", explanation: "Visit the left subtree, root, and then right subtree." },
+      { input: "root = []", output: "[]", explanation: "An empty tree has an empty traversal." }
+    ],
+    constraints: ["The number of nodes is between 0 and 100.", "-100 <= Node.val <= 100"],
+    hints: ["Use recursion or an explicit stack.", "Visit left, process the current node, then visit right."]
+  },
+  "Maximum Depth of Binary Tree": {
+    description: "Given the root of a binary tree, return its maximum depth. The maximum depth is the number of nodes along the longest path from the root down to a leaf.",
+    examples: [
+      { input: "root = [3,9,20,null,null,15,7]", output: "3", explanation: "The longest root-to-leaf path contains three nodes." },
+      { input: "root = [1,null,2]", output: "2", explanation: "The longest path contains two nodes." }
+    ],
+    constraints: ["The number of nodes is between 0 and 10⁴.", "-100 <= Node.val <= 100"],
+    hints: ["Use DFS recursively.", "The depth is 1 plus the maximum depth of the left and right subtrees."]
+  },
+  "Validate Binary Search Tree": {
+    description: "Given the root of a binary tree, determine whether it is a valid binary search tree. Every node in the left subtree must be smaller than the node, and every node in the right subtree must be greater.",
+    examples: [
+      { input: "root = [2,1,3]", output: "true", explanation: "All nodes satisfy the BST ordering rules." },
+      { input: "root = [5,1,4,null,null,3,6]", output: "false", explanation: "Node 3 violates the upper bound set by node 5." }
+    ],
+    constraints: ["The number of nodes is between 1 and 10⁴.", "-2³¹ <= Node.val <= 2³¹ - 1"],
+    hints: ["Checking only immediate children is insufficient.", "Pass valid minimum and maximum bounds during recursion."]
+  },
+  "Binary Tree Level Order Traversal": {
+    description: "Given the root of a binary tree, return the level order traversal of its nodes' values. Return each level as a separate array.",
+    examples: [
+      { input: "root = [3,9,20,null,null,15,7]", output: "[[3],[9,20],[15,7]]", explanation: "Nodes are grouped by their depth." },
+      { input: "root = [1]", output: "[[1]]", explanation: "The tree has one level." }
+    ],
+    constraints: ["The number of nodes is between 0 and 2000.", "-1000 <= Node.val <= 1000"],
+    hints: ["Use a queue for BFS.", "Process exactly the number of nodes currently in the queue to separate levels."]
+  },
+  "Number of Islands": {
+    description: "Given an m x n grid of '1's (land) and '0's (water), return the number of islands. An island is formed by connecting adjacent land cells horizontally or vertically.",
+    examples: [
+      { input: 'grid = [["1","1","0"],["1","0","0"],["0","0","1"]]', output: "2", explanation: "There are two separate connected groups of land." },
+      { input: 'grid = [["1","1"],["1","1"]]', output: "1", explanation: "All land cells are connected." }
+    ],
+    constraints: ["1 <= m,n <= 300", "grid[i][j] is '0' or '1'."],
+    hints: ["Scan every cell.", "When unvisited land is found, increment the island count.", "Use DFS or BFS to mark all connected land."]
+  },
+  "Clone Graph": {
+    description: "Given a reference to a node in a connected undirected graph, return a deep copy of the graph. Each node contains a value and a list of its neighbors.",
+    examples: [
+      { input: "adjList = [[2,4],[1,3],[2,4],[1,3]]", output: "A deep copy of the same graph", explanation: "The copied graph must preserve all connections without reusing original nodes." }
+    ],
+    constraints: ["The number of nodes is between 0 and 100.", "Node values are unique.", "The graph is connected when a starting node is provided."],
+    hints: ["Use DFS or BFS.", "Maintain a map from original nodes to their cloned nodes.", "Avoid cloning the same node more than once."]
+  },
+  "Climbing Stairs": {
+    description: "You are climbing a staircase with n steps. Each time you can climb either 1 or 2 steps. Return the number of distinct ways to reach the top.",
+    examples: [
+      { input: "n = 2", output: "2", explanation: "The ways are 1+1 and 2." },
+      { input: "n = 3", output: "3", explanation: "The ways are 1+1+1, 1+2 and 2+1." }
+    ],
+    constraints: ["1 <= n <= 45"],
+    hints: ["The answer for n is the sum of the answers for n-1 and n-2.", "Use dynamic programming or two variables."]
+  },
+  "Coin Change": {
+    description: "You are given an integer array coins representing coin denominations and an integer amount. Return the fewest number of coins needed to make up that amount. If it cannot be made, return -1.",
+    examples: [
+      { input: "coins = [1,2,5], amount = 11", output: "3", explanation: "11 = 5 + 5 + 1." },
+      { input: "coins = [2], amount = 3", output: "-1", explanation: "No combination of the available coins makes 3." }
+    ],
+    constraints: ["1 <= coins.length <= 12", "1 <= coins[i] <= 2³¹ - 1", "0 <= amount <= 10⁴"],
+    hints: ["Use a DP array where dp[x] stores the minimum coins for amount x.", "For each amount, try every coin denomination."]
+  },
+  "Longest Increasing Subsequence": {
+    description: "Given an integer array nums, return the length of the longest strictly increasing subsequence. The elements do not need to be adjacent.",
+    examples: [
+      { input: "nums = [10,9,2,5,3,7,101,18]", output: "4", explanation: "One longest increasing subsequence is [2,3,7,101]." },
+      { input: "nums = [0,1,0,3,2,3]", output: "4", explanation: "One longest increasing subsequence is [0,1,2,3]." }
+    ],
+    constraints: ["1 <= nums.length <= 2500", "-10⁴ <= nums[i] <= 10⁴"],
+    hints: ["A DP solution compares each element with previous elements.", "An optimized solution uses binary search to maintain sequence tails."]
+  },
+  "Edit Distance": {
+    description: "Given two strings word1 and word2, return the minimum number of operations required to convert word1 into word2. The allowed operations are insert, delete and replace a character.",
+    examples: [
+      { input: 'word1 = "horse", word2 = "ros"', output: "3", explanation: "Three operations are required to convert horse into ros." },
+      { input: 'word1 = "intention", word2 = "execution"', output: "5", explanation: "The minimum edit distance is five." }
+    ],
+    constraints: ["0 <= word1.length, word2.length <= 500", "Strings consist of lowercase English letters."],
+    hints: ["Use a two-dimensional DP table.", "If characters match, no new operation is required.", "Otherwise consider insert, delete and replace."]
+  }
+};
+
+const starterCode = {
+  java: `public class Main {
+    public static void main(String[] args) {
+        // Write your solution here
+    }
+}`,
+  python: `def solve():
+    # Write your solution here
+    pass
+
+if __name__ == "__main__":
+    solve()`,
+  cpp: `#include <iostream>
+#include <vector>
+#include <string>
+using namespace std;
+
+int main() {
+    // Write your solution here
+    return 0;
+}`,
+  javascript: `function solve() {
+    // Write your solution here
+}
+
+solve();`
+};
+
+function ProblemDetails() {
   const navigate = useNavigate();
-  const location = useLocation();
+  const { id } = useParams();
 
-  const {
-    sessionId,
-    title,
-    subject,
-    difficulty,
-    questions = [],
-    usedFallback = false,
-    fallbackNotice = "",
-  } = location.state || {};
+  const currentIndex = questions.findIndex(
+    (q) => q.id === Number(id)
+  );
 
-  const [currentQuestion, setCurrentQuestion] = useState(0);
-  const [answers, setAnswers] = useState({});
-  const [feedback, setFeedback] = useState({});
-  const [completed, setCompleted] = useState(false);
-  const [timeLeft, setTimeLeft] = useState(300);
+  const question = questions[currentIndex];
+
+  const [aiProblem, setAiProblem] = useState(null);
+  const [aiLoading, setAiLoading] = useState(true);
+  const [aiError, setAiError] = useState("");
+  const [usedFallback, setUsedFallback] = useState(false);
+
+  const [language, setLanguage] = useState("java");
+  const [code, setCode] = useState(starterCode.java);
+  const [input, setInput] = useState("");
+
+  const [output, setOutput] = useState("");
+  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
-  const [finishing, setFinishing] = useState(false);
-  const [result, setResult] = useState(null);
-  const [review, setReview] = useState([]);
-  const [error, setError] = useState("");
+  const [submission, setSubmission] = useState(null);
 
-  const finishingRef = useRef(false);
+  // Try Gemini first. If unavailable, load the local description.
+  useEffect(() => {
+    if (!question) return;
 
-  const handleFinishQuiz = async () => {
-    if (finishingRef.current || completed) return;
+    let cancelled = false;
 
-    finishingRef.current = true;
-    setFinishing(true);
-    setError("");
+    const fetchProblem = async () => {
+      setAiLoading(true);
+      setAiError("");
+      setAiProblem(null);
+      setUsedFallback(false);
+      setOutput("");
+      setSubmission(null);
+      setInput("");
 
+      try {
+        const res = await API.post("/problems/generate", {
+          title: question.title,
+          difficulty: question.difficulty,
+          topic: question.topic,
+        });
+
+        if (cancelled) return;
+
+        if (!res.data?.problem) {
+          throw new Error("The problem response was empty.");
+        }
+
+        setAiProblem(res.data.problem);
+        setUsedFallback(Boolean(res.data.usedFallback));
+
+      } catch (error) {
+        if (cancelled) return;
+
+        const localProblem = fallbackProblems[question.title];
+
+        if (localProblem) {
+          setAiProblem({
+            ...localProblem,
+            starterCode,
+          });
+          setUsedFallback(true);
+          setAiError("");
+        } else {
+          setAiError(
+            error.response?.data?.message ||
+              error.message ||
+              "Unable to load this problem."
+          );
+        }
+      } finally {
+        if (!cancelled) {
+          setAiLoading(false);
+        }
+      }
+    };
+
+    fetchProblem();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [question?.id]);
+
+  const getDifficultyStyle = (difficulty) => {
+    if (difficulty === "Easy") return "bg-green-100 text-green-700";
+    if (difficulty === "Medium") return "bg-yellow-100 text-yellow-700";
+    return "bg-red-100 text-red-700";
+  };
+
+  // Change programming language
+  const handleLanguageChange = (e) => {
+    const lang = e.target.value;
+
+    setLanguage(lang);
+    setCode(aiProblem?.starterCode?.[lang] || starterCode[lang]);
+    setOutput("");
+    setSubmission(null);
+  };
+
+  // Reset editor
+  const handleReset = () => {
+    setCode(aiProblem?.starterCode?.[language] || starterCode[language]);
+    setOutput("Editor Reset Successfully 🔄");
+    setSubmission(null);
+  };
+
+  // Run code using Judge0
+  const handleRun = async () => {
     try {
-      const response = await API.post("/quiz/finish", {
-        sessionId,
+      setLoading(true);
+      setSubmission(null);
+      setOutput("Executing your code...");
+
+      const res = await API.post("/problems/run", {
+        code,
+        language,
+        input,
       });
 
-      setResult(response.data.result);
-      setReview(response.data.review);
-      setCompleted(true);
-    } catch (err) {
-      console.error("Quiz completion error:", err);
+      const data = res.data;
 
-      setError(
-        err.response?.data?.message ||
-          "Unable to finish quiz. Please try again."
+      setOutput(
+        [
+          `Status: ${data.status}`,
+          data.output ? `Output:\n${data.output}` : "",
+          data.error ? `Error:\n${data.error}` : "",
+          data.executionTime
+            ? `Execution Time: ${data.executionTime}s`
+            : "",
+          data.memory ? `Memory: ${data.memory} KB` : "",
+        ]
+          .filter(Boolean)
+          .join("\n\n") || "Execution completed with no output."
       );
-
-      finishingRef.current = false;
+    } catch (error) {
+      setOutput(
+        error.response?.data?.message ||
+          "Code execution failed. Check backend connection."
+      );
     } finally {
-      setFinishing(false);
+      setLoading(false);
     }
   };
 
-  // Quiz timer
-  useEffect(() => {
-    if (completed || !sessionId) return;
-
-    const timer = setInterval(() => {
-      setTimeLeft((prev) => Math.max(prev - 1, 0));
-    }, 1000);
-
-    return () => clearInterval(timer);
-  }, [completed, sessionId]);
-
-  // Automatically finish when time runs out
-  useEffect(() => {
-    if (timeLeft === 0 && !completed) {
-      handleFinishQuiz();
-    }
-  }, [timeLeft, completed]);
-
-  // Redirect if quiz data is missing
-  if (!sessionId || questions.length === 0) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[#F7F7FC] px-4">
-        <div className="bg-white rounded-3xl shadow-xl p-10 max-w-md w-full text-center border border-gray-100">
-          <div className="w-16 h-16 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center text-3xl mx-auto mb-5">
-            !
-          </div>
-
-          <h2 className="text-2xl font-bold text-gray-900">
-            Quiz not found
-          </h2>
-
-          <p className="text-gray-500 mt-3 leading-relaxed">
-            Your quiz session could not be found. Please generate a new quiz
-            to continue.
-          </p>
-
-          <button
-            onClick={() => navigate("/quiz")}
-            className="mt-7 w-full bg-purple-600 hover:bg-purple-700 text-white font-semibold py-3.5 rounded-xl transition"
-          >
-            Back to Quizzes
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const minutes = Math.floor(timeLeft / 60);
-  const seconds = timeLeft % 60;
-
-  const selected = answers[currentQuestion] || "";
-  const currentFeedback = feedback[currentQuestion];
-  const isSubmitted = Boolean(currentFeedback);
-
-  const attempted = Object.keys(feedback).length;
-  const correctAnswers = Object.values(feedback).filter(
-    (item) => item.isCorrect
-  ).length;
-
-  const handleSelect = (optionKey) => {
-    if (isSubmitted || submitting || finishing) return;
-
-    setAnswers((prev) => ({
-      ...prev,
-      [currentQuestion]: optionKey,
-    }));
-  };
-
-  // Submit answer to backend
-  const handleSubmitAnswer = async () => {
-    if (!selected || isSubmitted || submitting) return;
-
+  // Submit against backend test cases
+  const handleSubmit = async () => {
     try {
       setSubmitting(true);
-      setError("");
+      setSubmission(null);
+      setOutput("Checking your solution against test cases...");
 
-      const response = await API.post("/quiz/answer", {
-        sessionId,
-        questionIndex: currentQuestion,
-        selectedOption: selected,
+      const res = await API.post("/problems/submit", {
+        title: question.title,
+        code,
+        language,
       });
 
-      setFeedback((prev) => ({
-        ...prev,
-        [currentQuestion]: response.data,
-      }));
-    } catch (err) {
-      console.error("Answer submission error:", err);
+      const data = res.data;
 
-      setError(
-        err.response?.data?.message ||
-          "Unable to submit your answer. Please try again."
+      setSubmission(data);
+
+      setOutput(
+        `${data.message}\n\nPassed: ${data.passedCount}/${data.totalTests}`
+      );
+    } catch (error) {
+      setOutput(
+        error.response?.data?.message ||
+          "Submission failed. Please try again."
       );
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleNext = () => {
-    if (currentQuestion < questions.length - 1) {
-      setCurrentQuestion((prev) => prev + 1);
-    } else {
-      handleFinishQuiz();
+  // Mark solved using existing user counter
+  const handleSolved = async () => {
+    try {
+      const res = await API.put("/auth/dsa");
+
+      localStorage.setItem("user", JSON.stringify(res.data.user));
+
+      setOutput(
+        `Problem marked as solved! Total solved: ${res.data.dsaSolved}`
+      );
+    } catch (error) {
+      setOutput(
+        error.response?.data?.message ||
+          "Unable to update solved count."
+      );
     }
   };
 
-  const handlePrevious = () => {
-    if (currentQuestion > 0) {
-      setCurrentQuestion((prev) => prev - 1);
-    }
-  };
-
-  // Completed quiz screen
-  if (completed && result) {
-    const percentage = Number(result.percentage) || 0;
-
-    const scoreColor =
-      percentage >= 75
-        ? "text-green-600"
-        : percentage >= 45
-        ? "text-amber-600"
-        : "text-red-500";
-
-    const scoreMessage =
-      percentage >= 85
-        ? "Excellent performance!"
-        : percentage >= 70
-        ? "Great work!"
-        : percentage >= 50
-        ? "Good effort. Keep improving!"
-        : "Keep practising. You will get better!";
-
+  if (!question) {
     return (
-      <div className="min-h-screen bg-[#F7F7FC]">
-        <Sidebar />
-
-        <main className="md:ml-64 min-h-screen p-4 sm:p-6 lg:p-9">
-          <div className="max-w-5xl mx-auto">
-
-            {/* Completion Header */}
-            <div className="relative overflow-hidden bg-gradient-to-br from-[#4F35B8] via-[#6849D8] to-[#8B5CF6] rounded-[28px] p-7 sm:p-10 text-white shadow-xl">
-              <div className="absolute -right-16 -top-20 w-64 h-64 rounded-full bg-white/10" />
-              <div className="absolute right-28 -bottom-28 w-64 h-64 rounded-full bg-white/10" />
-
-              <div className="relative z-10 text-center">
-                <div className="w-16 h-16 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center text-3xl mx-auto mb-5">
-                  ✓
-                </div>
-
-                <p className="text-purple-100 text-sm font-semibold uppercase tracking-[0.2em]">
-                  Assessment completed
-                </p>
-
-                <h1 className="text-3xl sm:text-4xl font-bold mt-3">
-                  Quiz Completed!
-                </h1>
-
-                <p className="text-purple-100 mt-3">
-                  {scoreMessage}
-                </p>
-
-                <div className="mt-8">
-                  <p className="text-purple-100 text-sm">{title}</p>
-                  <p className="text-white/75 text-sm mt-1">
-                    {subject} · {difficulty}
-                  </p>
-                </div>
-              </div>
-            </div>
-
-            {/* Score Overview */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mt-7">
-
-              <div className="md:col-span-1 bg-white rounded-3xl border border-gray-100 shadow-sm p-7 flex flex-col items-center justify-center">
-                <p className="text-sm font-semibold text-gray-500">
-                  Your Score
-                </p>
-
-                <div className="relative w-40 h-40 mt-5">
-                  <svg className="w-full h-full -rotate-90" viewBox="0 0 160 160">
-                    <circle
-                      cx="80"
-                      cy="80"
-                      r="68"
-                      stroke="#F0EDFA"
-                      strokeWidth="12"
-                      fill="none"
-                    />
-                    <circle
-                      cx="80"
-                      cy="80"
-                      r="68"
-                      stroke="#7655DC"
-                      strokeWidth="12"
-                      fill="none"
-                      strokeLinecap="round"
-                      strokeDasharray={`${(percentage / 100) * 427} 427`}
-                    />
-                  </svg>
-
-                  <div className="absolute inset-0 flex flex-col items-center justify-center">
-                    <span className={`text-4xl font-extrabold ${scoreColor}`}>
-                      {percentage}%
-                    </span>
-                    <span className="text-xs text-gray-400 mt-1">
-                      Accuracy
-                    </span>
-                  </div>
-                </div>
-
-                <p className="text-gray-500 text-sm mt-4">
-                  {result.score} out of {result.totalQuestions} correct
-                </p>
-              </div>
-
-              <div className="md:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-                <div className="bg-green-50 rounded-3xl border border-green-100 p-6 flex flex-col justify-center">
-                  <div className="w-11 h-11 rounded-xl bg-green-100 text-green-700 flex items-center justify-center text-xl font-bold">
-                    ✓
-                  </div>
-                  <p className="text-sm text-green-700 mt-5">
-                    Correct Answers
-                  </p>
-                  <h2 className="text-3xl font-bold text-green-700 mt-1">
-                    {result.correctAnswers}
-                  </h2>
-                </div>
-
-                <div className="bg-red-50 rounded-3xl border border-red-100 p-6 flex flex-col justify-center">
-                  <div className="w-11 h-11 rounded-xl bg-red-100 text-red-700 flex items-center justify-center text-xl font-bold">
-                    ✕
-                  </div>
-                  <p className="text-sm text-red-700 mt-5">
-                    Incorrect Answers
-                  </p>
-                  <h2 className="text-3xl font-bold text-red-700 mt-1">
-                    {result.incorrectAnswers}
-                  </h2>
-                </div>
-
-                <div className="bg-blue-50 rounded-3xl border border-blue-100 p-6 flex flex-col justify-center">
-                  <div className="w-11 h-11 rounded-xl bg-blue-100 text-blue-700 flex items-center justify-center text-xl font-bold">
-                    –
-                  </div>
-                  <p className="text-sm text-blue-700 mt-5">
-                    Unanswered
-                  </p>
-                  <h2 className="text-3xl font-bold text-blue-700 mt-1">
-                    {result.unanswered}
-                  </h2>
-                </div>
-              </div>
-            </div>
-
-            {/* Answer Review */}
-            <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-5 sm:p-8 mt-7">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-7">
-                <div>
-                  <h2 className="text-2xl font-bold text-gray-900">
-                    Answer Review
-                  </h2>
-                  <p className="text-sm text-gray-500 mt-1">
-                    Review your responses and understand the correct answers.
-                  </p>
-                </div>
-
-                <span className="text-sm font-semibold text-purple-700 bg-purple-50 px-4 py-2 rounded-full w-fit">
-                  {review.length} Questions
-                </span>
-              </div>
-
-              <div className="space-y-5">
-                {review.map((question, index) => (
-                  <div
-                    key={index}
-                    className="border border-gray-100 rounded-2xl p-5 sm:p-6 hover:border-purple-200 transition"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-                      <span className="text-xs font-bold uppercase tracking-wider text-gray-400">
-                        Question {index + 1}
-                      </span>
-
-                      <span
-                        className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
-                          question.isCorrect
-                            ? "bg-green-50 text-green-700"
-                            : question.selectedOption
-                            ? "bg-red-50 text-red-700"
-                            : "bg-gray-100 text-gray-600"
-                        }`}
-                      >
-                        {question.isCorrect
-                          ? "Correct"
-                          : question.selectedOption
-                          ? "Incorrect"
-                          : "Not Attempted"}
-                      </span>
-                    </div>
-
-                    <h3 className="font-semibold text-gray-900 text-base sm:text-lg leading-relaxed">
-                      {question.question}
-                    </h3>
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-5">
-                      <div className="bg-gray-50 rounded-xl p-4">
-                        <p className="text-xs text-gray-500 font-semibold uppercase tracking-wide">
-                          Your Answer
-                        </p>
-                        <p className="text-sm font-medium text-gray-800 mt-2">
-                          {question.selectedOption
-                            ? `${question.selectedOption}. ${question.options[question.selectedOption]}`
-                            : "Not answered"}
-                        </p>
-                      </div>
-
-                      <div className="bg-green-50 rounded-xl p-4">
-                        <p className="text-xs text-green-700 font-semibold uppercase tracking-wide">
-                          Correct Answer
-                        </p>
-                        <p className="text-sm font-semibold text-green-800 mt-2">
-                          {question.correctAnswer}.{" "}
-                          {question.options[question.correctAnswer]}
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="bg-purple-50 border border-purple-100 rounded-xl p-4 mt-4">
-                      <p className="text-sm font-bold text-purple-800">
-                        Explanation
-                      </p>
-                      <p className="text-sm text-gray-700 mt-2 leading-relaxed">
-                        {question.explanation}
-                      </p>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-
-            <button
-              onClick={() => navigate("/quiz")}
-              className="w-full mt-7 bg-purple-600 hover:bg-purple-700 text-white font-semibold py-4 rounded-2xl shadow-lg shadow-purple-200 transition"
-            >
-              Back to Quizzes
-            </button>
-          </div>
-        </main>
+      <div className="min-h-screen flex flex-col items-center justify-center bg-[#F8F7FC]">
+        <h1 className="text-3xl font-bold">Problem Not Found</h1>
+        <Link to="/practice" className="text-purple-600 mt-4">
+          Back to DSA Practice
+        </Link>
       </div>
     );
   }
 
-  // Active quiz screen
-  const current = questions[currentQuestion];
-
-  const progress = ((currentQuestion + 1) / questions.length) * 100;
-  const answeredProgress = (attempted / questions.length) * 100;
-
   return (
-    <div className="min-h-screen bg-[#F7F7FC]">
-      <Sidebar />
+    <div className="min-h-screen bg-[#F8F7FC]">
+      {/* Navigation */}
+      <nav className="bg-white border-b sticky top-0 z-40">
+        <div className="max-w-7xl mx-auto px-6 py-4 flex flex-wrap justify-between items-center gap-4">
+          <Link to="/dashboard" className="text-2xl font-bold text-purple-700">
+            InterviewAce <span className="text-gray-900">AI</span>
+          </Link>
 
-      <main className="md:ml-64 min-h-screen p-4 sm:p-6 lg:p-9">
-        <div className="max-w-5xl mx-auto">
+          <div className="flex flex-wrap gap-5 text-sm font-medium text-gray-600">
+            <Link to="/dashboard" className="hover:text-purple-600">Dashboard</Link>
+            <Link to="/aiinterview" className="hover:text-purple-600">AI Interview</Link>
+            <Link to="/quiz" className="hover:text-purple-600">Quiz</Link>
+            <Link to="/practice" className="text-purple-700 font-bold">DSA Practice</Link>
+            <Link to="/resume" className="hover:text-purple-600">Resume Analyzer</Link>
+            <Link to="/profile" className="hover:text-purple-600">Profile</Link>
+          </div>
+        </div>
+      </nav>
 
-          {/* Top Header */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-5 mb-7">
-            <div>
-              <div className="flex items-center gap-2 text-xs font-semibold text-purple-600 uppercase tracking-wider mb-2">
-                <span className="w-2 h-2 rounded-full bg-purple-600" />
-                Quiz in progress
-              </div>
-
-              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
-                {title}
-              </h1>
-
-              <p className="text-gray-500 mt-2">
-                {subject} <span className="mx-2">·</span> {difficulty}
-              </p>
-            </div>
-
-            <div
-              className={`flex items-center gap-3 px-5 py-3 rounded-2xl border shadow-sm w-fit ${
-                timeLeft <= 60
-                  ? "bg-red-50 border-red-200 text-red-600"
-                  : "bg-white border-gray-100 text-gray-800"
-              }`}
-            >
-              <span className="text-xl">⏱</span>
-              <div>
-                <p className="text-[10px] uppercase tracking-wider font-bold opacity-70">
-                  Time Remaining
-                </p>
-                <p className="text-xl font-bold tabular-nums">
-                  {minutes}:{seconds < 10 ? `0${seconds}` : seconds}
-                </p>
-              </div>
-            </div>
+      <main className="max-w-[1600px] mx-auto p-5 md:p-8">
+        {/* Breadcrumbs */}
+        <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
+          <div className="text-sm text-gray-500">
+            <Link to="/dashboard" className="hover:text-purple-600">Dashboard</Link>
+            {" / "}
+            <Link to="/practice" className="hover:text-purple-600">DSA Practice</Link>
+            {" / "}
+            <span className="text-purple-700 font-semibold">{question.title}</span>
           </div>
 
-          {/* Fallback Notice */}
-          {usedFallback && (
-            <div className="bg-amber-50 border border-amber-200 text-amber-900 p-4 rounded-2xl mb-6">
-              <div className="flex items-start gap-3">
-                <span className="text-xl">ⓘ</span>
-                <div>
-                  <p className="font-bold text-sm">
-                    Built-in question bank
-                  </p>
-                  <p className="text-sm mt-1 text-amber-800 leading-relaxed">
-                    {fallbackNotice ||
-                      "These questions are from our built-in question bank because AI generation is temporarily unavailable."}
-                  </p>
+          <div className="flex gap-3">
+            <button
+              disabled={currentIndex === 0}
+              onClick={() => navigate(`/problem/${questions[currentIndex - 1].id}`)}
+              className="px-4 py-2 bg-white border rounded-lg disabled:opacity-40 hover:border-purple-500"
+            >
+              ← Previous
+            </button>
+
+            <button
+              disabled={currentIndex === questions.length - 1}
+              onClick={() => navigate(`/problem/${questions[currentIndex + 1].id}`)}
+              className="px-4 py-2 bg-white border rounded-lg disabled:opacity-40 hover:border-purple-500"
+            >
+              Next →
+            </button>
+          </div>
+        </div>
+
+        <div className="grid lg:grid-cols-2 gap-6">
+          {/* Problem Description */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm border">
+            <div className="flex justify-between items-start gap-3 mb-6">
+              <div>
+                <h1 className="text-3xl font-bold">{question.title}</h1>
+
+                <div className="flex gap-2 mt-3">
+                  <span className={`px-3 py-1 rounded-full text-sm ${getDifficultyStyle(question.difficulty)}`}>
+                    {question.difficulty}
+                  </span>
+
+                  <span className="bg-purple-100 text-purple-700 px-3 py-1 rounded-full text-sm">
+                    {question.topic}
+                  </span>
                 </div>
               </div>
+
+              <Link to="/practice" className="bg-gray-100 px-4 py-2 rounded-lg hover:bg-gray-200">
+                Back
+              </Link>
             </div>
-          )}
 
-          {/* Progress Overview */}
-          <section className="bg-white border border-gray-100 rounded-3xl p-5 sm:p-6 shadow-sm mb-6">
-            <div className="flex items-center justify-between gap-3 mb-3">
-              <div>
-                <p className="text-sm font-bold text-gray-900">
-                  Your Progress
-                </p>
-                <p className="text-xs text-gray-500 mt-1">
-                  Keep going, you're doing great!
-                </p>
-              </div>
-
-              <span className="text-sm font-bold text-purple-700">
-                {Math.round(progress)}%
+            <div className="border-b pb-3 mb-5">
+              <span className="text-purple-700 font-semibold border-b-2 border-purple-600 pb-3">
+                Problem Description
               </span>
             </div>
 
-            <div className="h-2.5 w-full rounded-full bg-gray-100 overflow-hidden">
-              <div
-                className="h-full bg-gradient-to-r from-purple-600 to-violet-400 rounded-full transition-all duration-500"
-                style={{ width: `${progress}%` }}
+            {aiLoading && (
+              <div className="py-16 text-center">
+                <div className="animate-spin w-10 h-10 border-4 border-purple-600 border-t-transparent rounded-full mx-auto" />
+                <p className="mt-5 font-semibold text-gray-700">
+                  Loading your problem...
+                </p>
+              </div>
+            )}
+
+            {!aiLoading && aiError && (
+              <div className="bg-red-50 rounded-xl p-6">
+                <p className="text-red-600">{aiError}</p>
+                <button
+                  onClick={() => navigate(`/problem/${question.id}`)}
+                  className="mt-4 bg-red-600 text-white px-5 py-2 rounded-lg"
+                >
+                  Try Again
+                </button>
+              </div>
+            )}
+
+            {!aiLoading && !aiError && aiProblem && (
+              <>
+                {usedFallback && (
+                  <div className="bg-amber-50 border border-amber-200 text-amber-800 rounded-xl p-4 mb-5">
+                    <p className="font-semibold">Offline problem description</p>
+                    <p className="text-sm mt-1">
+                      Gemini is temporarily unavailable. This problem is loaded from the built-in question library.
+                    </p>
+                  </div>
+                )}
+
+                <h2 className="text-xl font-semibold mb-3">Problem Statement</h2>
+                <p className="text-gray-700 leading-8 whitespace-pre-line">
+                  {aiProblem.description}
+                </p>
+
+                <h2 className="text-xl font-semibold mt-8 mb-3">Examples</h2>
+
+                {aiProblem.examples?.map((example, index) => (
+                  <div key={index} className="bg-gray-100 rounded-xl p-4 mb-4">
+                    <h3 className="font-semibold mb-2">Example {index + 1}</h3>
+                    <p className="font-mono text-sm break-words">Input: {example.input}</p>
+                    <p className="font-mono text-sm mt-2 break-words">Output: {example.output}</p>
+                    <p className="text-gray-500 mt-3 text-sm">{example.explanation}</p>
+                  </div>
+                ))}
+
+                <h2 className="text-xl font-semibold mt-8 mb-3">Constraints</h2>
+                <ul className="list-disc ml-6 space-y-2 text-gray-700">
+                  {aiProblem.constraints?.map((item, index) => (
+                    <li key={index}>{item}</li>
+                  ))}
+                </ul>
+
+                <h2 className="text-xl font-semibold mt-8 mb-3">Hints</h2>
+                {aiProblem.hints?.map((hint, index) => (
+                  <div key={index} className="bg-purple-50 rounded-lg p-3 mb-2 text-gray-700">
+                    <span className="font-semibold text-purple-700">Hint {index + 1}: </span>
+                    {hint}
+                  </div>
+                ))}
+              </>
+            )}
+          </div>
+
+          {/* Code Editor */}
+          <div className="bg-white rounded-2xl p-6 shadow-sm border">
+            <div className="flex justify-between items-center mb-4 gap-3">
+              <h2 className="text-2xl font-semibold">Code Editor</h2>
+
+              <select
+                value={language}
+                onChange={handleLanguageChange}
+                className="border rounded-lg px-4 py-2 bg-white"
+              >
+                <option value="java">Java</option>
+                <option value="python">Python</option>
+                <option value="cpp">C++</option>
+                <option value="javascript">JavaScript</option>
+              </select>
+            </div>
+
+            <Editor
+              height="430px"
+              language={language}
+              value={code}
+              onChange={(value) => {
+                setCode(value || "");
+                setSubmission(null);
+              }}
+              theme="vs-dark"
+              options={{
+                fontSize: 14,
+                minimap: { enabled: false },
+                automaticLayout: true,
+                scrollBeyondLastLine: false,
+              }}
+            />
+
+            <div className="mt-5">
+              <h3 className="font-semibold mb-2">Custom Input</h3>
+              <textarea
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Enter input for your program..."
+                className="w-full h-24 border rounded-xl p-3 font-mono outline-none focus:ring-2 focus:ring-purple-400"
               />
             </div>
 
-            <div className="flex flex-wrap justify-between gap-3 mt-4 text-xs sm:text-sm">
-              <p className="text-gray-500">
-                Question{" "}
-                <span className="font-bold text-gray-900">
-                  {currentQuestion + 1}
-                </span>{" "}
-                of {questions.length}
-              </p>
+            {/* Buttons */}
+            <div className="flex flex-wrap gap-3 mt-5">
+              <button
+                onClick={handleRun}
+                disabled={loading || submitting || aiLoading || !aiProblem}
+                className="bg-blue-600 text-white px-5 py-3 rounded-xl hover:bg-blue-700 disabled:opacity-50"
+              >
+                {loading ? "Running..." : "▶ Run Code"}
+              </button>
 
-              <p className="text-gray-500">
-                Answered{" "}
-                <span className="font-bold text-gray-900">
-                  {attempted}/{questions.length}
-                </span>
-              </p>
+              <button
+                onClick={handleSubmit}
+                disabled={loading || submitting || aiLoading || !aiProblem}
+                className="bg-green-600 text-white px-5 py-3 rounded-xl hover:bg-green-700 disabled:opacity-50"
+              >
+                {submitting ? "Submitting..." : "✓ Submit"}
+              </button>
 
-              <p className="text-green-600 font-semibold">
-                {correctAnswers} Correct
-              </p>
-            </div>
-          </section>
-
-          {/* Question Navigation */}
-          <section className="bg-white border border-gray-100 rounded-3xl p-5 sm:p-6 shadow-sm mb-6">
-            <p className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-4">
-              Question Navigator
-            </p>
-
-            <div className="flex flex-wrap gap-2">
-              {questions.map((_, index) => {
-                const answered = Boolean(feedback[index]);
-                const isCurrent = currentQuestion === index;
-                const isCorrect = feedback[index]?.isCorrect;
-
-                let classes =
-                  "bg-gray-100 text-gray-500 border border-transparent";
-
-                if (answered && isCorrect) {
-                  classes = "bg-green-50 text-green-700 border border-green-200";
-                } else if (answered && !isCorrect) {
-                  classes = "bg-red-50 text-red-700 border border-red-200";
-                }
-
-                if (isCurrent) {
-                  classes =
-                    "bg-purple-600 text-white border border-purple-600 shadow-md shadow-purple-200";
-                }
-
-                return (
-                  <button
-                    key={index}
-                    type="button"
-                    onClick={() => setCurrentQuestion(index)}
-                    disabled={submitting || finishing}
-                    className={`w-10 h-10 rounded-xl text-sm font-bold transition ${classes} disabled:opacity-50`}
-                    title={`Question ${index + 1}`}
-                  >
-                    {index + 1}
-                  </button>
-                );
-              })}
+              <button
+                onClick={handleReset}
+                className="bg-gray-200 px-5 py-3 rounded-xl hover:bg-gray-300"
+              >
+                Reset
+              </button>
             </div>
 
-            <div className="flex flex-wrap gap-4 mt-5 text-xs text-gray-500">
-              <span className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-purple-600" />
-                Current
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-green-500" />
-                Correct
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                Incorrect
-              </span>
-              <span className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-gray-300" />
-                Not answered
-              </span>
-            </div>
-          </section>
+            {/* Submission Results */}
+            {submission && (
+              <div className="mt-5 bg-gray-50 border rounded-xl p-4">
+                <h3 className={`font-bold text-lg ${submission.allPassed ? "text-green-600" : "text-red-600"}`}>
+                  {submission.allPassed ? "All Test Cases Passed!" : "Submission Failed"}
+                </h3>
 
-          {/* Main Question */}
-          <section className="bg-white border border-gray-100 rounded-3xl shadow-sm overflow-hidden">
-            <div className="p-5 sm:p-8">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-                <span className="text-xs font-bold uppercase tracking-wider text-purple-700 bg-purple-50 px-3 py-2 rounded-full">
-                  Question {currentQuestion + 1}
-                </span>
+                <p className="text-gray-600 mt-1">
+                  {submission.passedCount} / {submission.totalTests} test cases passed
+                </p>
 
-                <span className="text-xs font-semibold text-gray-500 bg-gray-100 px-3 py-2 rounded-full">
-                  {current.type || "General"}
-                </span>
-              </div>
-
-              <h2 className="text-xl sm:text-2xl font-bold text-gray-900 leading-relaxed">
-                {current.question}
-              </h2>
-
-              <p className="text-sm text-gray-500 mt-3 mb-7">
-                Select the most appropriate answer from the options below.
-              </p>
-
-              {/* Options */}
-              <div className="space-y-3">
-                {Object.entries(current.options).map(([key, value]) => {
-                  const isCorrect =
-                    currentFeedback?.correctAnswer === key;
-
-                  const isWrongSelection =
-                    isSubmitted && selected === key && !isCorrect;
-
-                  let style =
-                    selected === key
-                      ? "border-purple-500 bg-purple-50 ring-2 ring-purple-100"
-                      : "border-gray-200 bg-white hover:border-purple-300 hover:bg-purple-50/50";
-
-                  if (isSubmitted && isCorrect) {
-                    style =
-                      "border-green-400 bg-green-50 ring-2 ring-green-100";
-                  } else if (isWrongSelection) {
-                    style =
-                      "border-red-400 bg-red-50 ring-2 ring-red-100";
-                  }
-
-                  return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => handleSelect(key)}
-                      disabled={isSubmitted || submitting || finishing}
-                      className={`w-full text-left p-4 sm:p-5 rounded-2xl border-2 transition-all duration-200 ${style} disabled:cursor-default`}
-                    >
-                      <div className="flex items-start gap-4">
-                        <span
-                          className={`w-9 h-9 shrink-0 rounded-xl flex items-center justify-center text-sm font-bold ${
-                            isSubmitted && isCorrect
-                              ? "bg-green-600 text-white"
-                              : isWrongSelection
-                              ? "bg-red-500 text-white"
-                              : selected === key
-                              ? "bg-purple-600 text-white"
-                              : "bg-gray-100 text-gray-600"
-                          }`}
-                        >
-                          {key}
+                <div className="space-y-3 mt-4">
+                  {submission.results?.map((result) => (
+                    <div key={result.testCase} className="bg-white border rounded-lg p-3">
+                      <div className="flex justify-between items-center">
+                        <span className="font-medium">Test Case {result.testCase}</span>
+                        <span className={result.passed ? "text-green-600" : "text-red-600"}>
+                          {result.passed ? "Passed" : "Failed"}
                         </span>
-
-                        <span className="flex-1 text-sm sm:text-base text-gray-800 font-medium leading-relaxed pt-1">
-                          {value}
-                        </span>
-
-                        {isSubmitted && isCorrect && (
-                          <span className="text-green-600 font-bold text-sm">
-                            ✓
-                          </span>
-                        )}
-
-                        {isWrongSelection && (
-                          <span className="text-red-600 font-bold text-sm">
-                            ✕
-                          </span>
-                        )}
-
-                        {!isSubmitted && selected === key && (
-                          <span className="text-purple-600 font-bold text-sm">
-                            ✓
-                          </span>
-                        )}
                       </div>
-                    </button>
-                  );
-                })}
+
+                      {!result.passed && (
+                        <div className="text-sm mt-3 space-y-2">
+                          <p className="text-gray-600 break-words">
+                            Expected: {result.expected}
+                          </p>
+                          <p className="text-gray-600 break-words">
+                            Actual: {result.actual || "No output"}
+                          </p>
+                          {result.error && (
+                            <p className="text-red-600 whitespace-pre-wrap">
+                              {result.error}
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
               </div>
+            )}
 
-              {/* Immediate Feedback */}
-              {isSubmitted && (
-                <div
-                  className={`p-5 sm:p-6 rounded-2xl mt-7 border ${
-                    currentFeedback.isCorrect
-                      ? "bg-green-50 border-green-200"
-                      : "bg-red-50 border-red-200"
-                  }`}
-                >
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`w-10 h-10 rounded-xl flex items-center justify-center text-xl font-bold ${
-                        currentFeedback.isCorrect
-                          ? "bg-green-100 text-green-700"
-                          : "bg-red-100 text-red-700"
-                      }`}
-                    >
-                      {currentFeedback.isCorrect ? "✓" : "✕"}
-                    </span>
-
-                    <h3
-                      className={`font-bold text-lg ${
-                        currentFeedback.isCorrect
-                          ? "text-green-800"
-                          : "text-red-800"
-                      }`}
-                    >
-                      {currentFeedback.isCorrect
-                        ? "Correct Answer!"
-                        : "Incorrect Answer"}
-                    </h3>
-                  </div>
-
-                  <div className="mt-5">
-                    <p className="text-xs font-bold uppercase tracking-wider text-gray-500">
-                      Correct Answer
-                    </p>
-                    <p className="text-sm font-semibold text-gray-800 mt-2">
-                      {currentFeedback.correctAnswer}.{" "}
-                      {current.options[currentFeedback.correctAnswer]}
-                    </p>
-                  </div>
-
-                  <div className="mt-5 pt-4 border-t border-gray-200/70">
-                    <p className="text-sm font-bold text-purple-800">
-                      Explanation
-                    </p>
-                    <p className="text-sm text-gray-700 mt-2 leading-relaxed">
-                      {currentFeedback.explanation}
-                    </p>
-                  </div>
-                </div>
-              )}
-
-              {/* Error Message */}
-              {error && (
-                <div className="bg-red-50 border border-red-200 text-red-700 p-4 rounded-xl mt-6 text-sm">
-                  {error}
-                </div>
-              )}
-
-              {/* Action Buttons */}
-              <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-between gap-3 mt-9 pt-6 border-t border-gray-100">
-                <button
-                  type="button"
-                  onClick={handlePrevious}
-                  disabled={
-                    currentQuestion === 0 || submitting || finishing
-                  }
-                  className="px-6 py-3.5 rounded-xl border border-gray-200 text-gray-700 font-semibold hover:bg-gray-50 transition disabled:opacity-40 disabled:cursor-not-allowed"
-                >
-                  ← Previous
-                </button>
-
-                {!isSubmitted ? (
-                  <button
-                    type="button"
-                    onClick={handleSubmitAnswer}
-                    disabled={!selected || submitting || finishing}
-                    className="px-7 py-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold shadow-lg shadow-purple-200 transition disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {submitting ? "Checking Answer..." : "Submit Answer"}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={handleNext}
-                    disabled={finishing}
-                    className="px-7 py-3.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white font-semibold shadow-lg shadow-purple-200 transition disabled:opacity-50"
-                  >
-                    {finishing
-                      ? "Finishing..."
-                      : currentQuestion === questions.length - 1
-                      ? "Finish Quiz"
-                      : "Next Question →"}
-                  </button>
-                )}
-              </div>
-
-              {finishing && (
-                <div className="text-center mt-5">
-                  <p className="text-sm font-medium text-purple-600">
-                    Calculating your final result...
-                  </p>
-                </div>
-              )}
+            {/* Output Console */}
+            <div className="mt-6">
+              <h3 className="font-semibold mb-2">Output Console</h3>
+              <pre className="bg-[#171717] text-green-400 rounded-xl p-4 min-h-[130px] font-mono text-sm whitespace-pre-wrap overflow-auto">
+                {output || "Run or submit your code to see results..."}
+              </pre>
             </div>
-          </section>
-
-          {/* Bottom Information */}
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mt-5 px-1">
-            <p className="text-xs text-gray-400">
-              Your answers are submitted and evaluated through your quiz session.
-            </p>
-
-            <p className="text-xs font-semibold text-gray-500">
-              {Math.round(answeredProgress)}% of questions answered
-            </p>
           </div>
         </div>
       </main>
@@ -804,4 +783,4 @@ function QuizAttempt() {
   );
 }
 
-export default QuizAttempt;
+export default ProblemDetails;
