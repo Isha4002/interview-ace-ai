@@ -1,377 +1,608 @@
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  FaCheckCircle,
-  FaTimesCircle,
-  FaArrowLeft,
-  FaLightbulb,
-  FaBriefcase,
-  FaChartLine,
-} from "react-icons/fa";
 import Sidebar from "../components/Sidebar";
 
-const JobMatchResult = () => {
+import {
+  FaArrowLeft,
+  FaArrowRight,
+  FaCheckCircle,
+  FaTimesCircle,
+  FaLightbulb,
+  FaChartLine,
+  FaInfoCircle,
+  FaFileAlt,
+  FaBriefcase,
+  FaBullseye,
+  FaStar,
+  FaGraduationCap,
+  FaClipboardCheck,
+  FaExclamationTriangle,
+} from "react-icons/fa";
+
+function JobMatchResult() {
   const navigate = useNavigate();
 
   const [result, setResult] = useState(null);
-  const [resumeName, setResumeName] = useState("");
+  const [resumeName, setResumeName] = useState("resume.pdf");
+  const [usedFallback, setUsedFallback] = useState(false);
 
   useEffect(() => {
-    const savedResult = sessionStorage.getItem("jobMatchResult");
-    const savedName = sessionStorage.getItem("jobMatchResumeName");
+    try {
+      const savedResult = sessionStorage.getItem("jobMatchResult");
+      const savedName = sessionStorage.getItem("jobMatchResumeName");
+      const fallbackStatus = sessionStorage.getItem("jobMatchUsedFallback");
 
-    if (savedResult) {
-      try {
+      if (savedResult) {
         setResult(JSON.parse(savedResult));
-        setResumeName(savedName || "Your Resume");
-      } catch (error) {
-        console.error("Unable to load job match results:", error);
       }
+
+      if (savedName) {
+        setResumeName(savedName);
+      }
+
+      setUsedFallback(fallbackStatus === "true");
+    } catch (error) {
+      console.error("Unable to load job matching result:", error);
     }
   }, []);
 
   if (!result) {
     return (
-      <div className="bg-gray-50 min-h-screen">
+      <div className="bg-[#F7F7FC] min-h-screen">
         <Sidebar />
 
-        <main className="ml-64 min-h-screen p-8 flex flex-col items-center justify-center">
-          <h2 className="text-2xl font-bold text-gray-800">
-            No Job Match Results Found
-          </h2>
+        <main className="ml-64 min-h-screen p-5 sm:p-8 flex items-center justify-center">
+          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-10 text-center max-w-lg w-full">
+            <div className="w-20 h-20 bg-purple-100 text-purple-600 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-6">
+              <FaBriefcase />
+            </div>
 
-          <p className="text-gray-500 mt-2">
-            Please analyze your resume against a job description first.
-          </p>
+            <h2 className="text-2xl font-bold text-gray-900">
+              No Job Matching Result Found
+            </h2>
 
-          <button
-            onClick={() => navigate("/resume")}
-            className="mt-6 px-6 py-3 bg-purple-600 text-white rounded-lg"
-          >
-            Go to Resume Analyzer
-          </button>
+            <p className="text-gray-500 mt-3 leading-7">
+              Please upload your resume and enter a job description first to
+              generate your compatibility report.
+            </p>
+
+            <button
+              onClick={() => navigate("/resume")}
+              className="mt-7 bg-purple-600 text-white px-7 py-3 rounded-xl font-semibold hover:bg-purple-700 transition"
+            >
+              Go to Resume Analyzer
+            </button>
+          </div>
         </main>
       </div>
     );
   }
 
-  const {
-    matchPercentage = 0,
-    overallAssessment,
-    matchedSkills = [],
-    missingSkills = [],
-    relevantExperience = [],
-    strengths = [],
-    improvements = [],
-    recommendation,
-  } = result;
-
-  // Dynamic score colors
-  const score = Math.max(
-    0,
-    Math.min(100, Number(matchPercentage) || 0)
+  const percentage = Math.min(
+    100,
+    Math.max(0, Number(result.matchPercentage) || 0)
   );
 
-  const getScoreColors = () => {
-    if (score < 50) {
-      return {
-        border: "border-red-500",
-        text: "text-red-600",
-        background: "bg-red-50",
-        label: "Poor Match",
-      };
-    }
+  const matchedSkills = Array.isArray(result.matchedSkills)
+    ? result.matchedSkills
+    : [];
 
-    if (score < 70) {
-      return {
-        border: "border-orange-400",
-        text: "text-orange-500",
-        background: "bg-orange-50",
-        label: "Needs Improvement",
-      };
-    }
+  const missingSkills = Array.isArray(result.missingSkills)
+    ? result.missingSkills
+    : [];
 
-    if (score < 80) {
-      return {
-        border: "border-yellow-400",
-        text: "text-yellow-600",
-        background: "bg-yellow-50",
-        label: "Good Match",
-      };
-    }
+  const strengths = Array.isArray(result.strengths)
+    ? result.strengths
+    : [];
 
-    if (score < 90) {
-      return {
-        border: "border-lime-500",
-        text: "text-lime-600",
-        background: "bg-lime-50",
-        label: "Very Good Match",
-      };
-    }
+  const improvements = Array.isArray(result.improvements)
+    ? result.improvements
+    : [];
 
-    return {
-      border: "border-green-500",
-      text: "text-green-600",
-      background: "bg-green-50",
-      label: "Excellent Match",
-    };
-  };
+  const relevantExperience = Array.isArray(result.relevantExperience)
+    ? result.relevantExperience
+    : [];
 
-  const scoreColors = getScoreColors();
+  const scoreColor =
+    percentage >= 75
+      ? "text-green-600"
+      : percentage >= 50
+      ? "text-yellow-600"
+      : "text-red-600";
+
+  const scoreTrack =
+    percentage >= 75
+      ? "#16a34a"
+      : percentage >= 50
+      ? "#eab308"
+      : "#ef4444";
+
+  const matchLevel =
+    percentage >= 80
+      ? "Excellent Match"
+      : percentage >= 65
+      ? "Good Match"
+      : percentage >= 45
+      ? "Moderate Match"
+      : "Low Match";
 
   return (
-    <div className="bg-[#F8F7FC] min-h-screen">
+    <div className="min-h-screen bg-[#F7F7FC]">
       <Sidebar />
 
-      {/* Main content with sidebar spacing */}
-      <main className="ml-64 min-h-screen p-6 md:p-10">
+      <main className="ml-64 min-h-screen p-5 sm:p-8">
 
-        <div className="max-w-6xl mx-auto">
+        {/* Header */}
+        <div className="flex flex-wrap items-center justify-between gap-4 mb-8">
+          <div className="flex items-center gap-4">
+            <button
+              onClick={() => navigate("/resume")}
+              className="w-11 h-11 bg-white border border-gray-200 rounded-xl flex items-center justify-center text-gray-600 hover:text-purple-600 hover:border-purple-200 transition shadow-sm"
+              aria-label="Back to resume analyzer"
+            >
+              <FaArrowLeft />
+            </button>
 
-          {/* Back Button */}
+            <div>
+              <div className="flex items-center gap-2 text-purple-600 text-xs font-bold tracking-widest mb-1">
+                <FaBriefcase />
+                JOB COMPATIBILITY REPORT
+              </div>
+
+              <h1 className="text-2xl sm:text-3xl font-bold text-gray-900">
+                Job Match Analysis
+              </h1>
+
+              <p className="text-sm text-gray-500 mt-1">
+                Understand how your resume aligns with the job requirements.
+              </p>
+            </div>
+          </div>
 
           <button
             onClick={() => navigate("/resume")}
-            className="flex items-center gap-2 text-purple-600 font-medium mb-8 hover:text-purple-800"
+            className="flex items-center gap-2 bg-purple-600 text-white px-5 py-3 rounded-xl font-semibold hover:bg-purple-700 transition"
           >
-            <FaArrowLeft />
-            Back to Resume Analyzer
+            Analyze Another Job
+            <FaArrowRight />
           </button>
+        </div>
 
-          {/* Header */}
+        {/* Fallback Notice */}
+        {usedFallback && (
+          <div className="bg-blue-50 border border-blue-200 text-blue-800 p-5 rounded-2xl mb-7 flex gap-3 items-start">
+            <FaInfoCircle className="text-xl mt-1 shrink-0" />
 
-          <div className="mb-8">
-            <p className="text-sm text-gray-500">
-              Resume analyzed
-            </p>
+            <div>
+              <h3 className="font-bold">
+                Basic Keyword Matching
+              </h3>
 
-            <h1 className="text-3xl font-bold text-gray-900 mt-1">
-              Job Match Results
-            </h1>
+              <p className="text-sm mt-1 leading-6">
+                Gemini AI is currently unavailable. This result compares
+                recognized keywords in your resume with the job description.
+                It does not assess actual skill depth, experience quality, or
+                overall job suitability.
+              </p>
+            </div>
+          </div>
+        )}
 
-            <p className="text-gray-500 mt-2 break-all">
-              {resumeName}
+        {/* Resume Information Banner */}
+        <section className="relative overflow-hidden bg-gradient-to-r from-[#5427C8] via-[#6839D8] to-[#8870F0] rounded-3xl p-6 sm:p-8 text-white shadow-lg shadow-purple-200 mb-7">
+          <div className="absolute -right-12 -top-20 w-64 h-64 rounded-full bg-white/10" />
+
+          <div className="relative z-10 flex flex-col sm:flex-row items-center gap-5">
+            <div className="w-16 h-16 rounded-2xl bg-white/20 flex items-center justify-center text-3xl">
+              <FaFileAlt />
+            </div>
+
+            <div className="flex-1 text-center sm:text-left min-w-0">
+              <p className="text-purple-100 text-xs font-bold tracking-widest">
+                ANALYZED RESUME
+              </p>
+
+              <h2 className="text-xl sm:text-2xl font-bold mt-2 break-all">
+                {resumeName}
+              </h2>
+
+              <p className="text-purple-100 text-sm mt-1">
+                Resume and job description comparison completed.
+              </p>
+            </div>
+
+            <div className="bg-white/20 rounded-xl px-5 py-3 text-center">
+              <p className="text-purple-100 text-xs font-semibold">
+                REPORT STATUS
+              </p>
+
+              <p className="font-bold flex items-center gap-2 mt-1">
+                <FaCheckCircle />
+                Available
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* Match Score and Assessment */}
+        <section className="grid xl:grid-cols-5 gap-6 mb-7">
+
+          {/* Score */}
+          <div className="xl:col-span-2 bg-white rounded-3xl border border-gray-100 shadow-sm p-7">
+            <div className="flex items-center justify-between mb-6">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Overall Match Score
+                </h2>
+
+                <p className="text-sm text-gray-500 mt-1">
+                  Resume and job compatibility
+                </p>
+              </div>
+
+              <div className="w-11 h-11 rounded-xl bg-purple-100 text-purple-600 flex items-center justify-center">
+                <FaBullseye />
+              </div>
+            </div>
+
+            <div className="flex justify-center py-3">
+              <div className="relative w-48 h-48">
+                <svg
+                  viewBox="0 0 200 200"
+                  className="w-full h-full -rotate-90"
+                >
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="82"
+                    stroke="#f1f0f7"
+                    strokeWidth="15"
+                    fill="none"
+                  />
+
+                  <circle
+                    cx="100"
+                    cy="100"
+                    r="82"
+                    stroke={scoreTrack}
+                    strokeWidth="15"
+                    strokeLinecap="round"
+                    fill="none"
+                    strokeDasharray={`${(percentage / 100) * 515} 515`}
+                    className="transition-all duration-1000"
+                  />
+                </svg>
+
+                <div className="absolute inset-0 flex flex-col items-center justify-center">
+                  <span className={`text-5xl font-extrabold ${scoreColor}`}>
+                    {percentage}%
+                  </span>
+
+                  <span className="text-sm text-gray-400 font-medium">
+                    Match Score
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            <div className="text-center mt-3">
+              <span
+                className={`inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-bold ${
+                  percentage >= 75
+                    ? "bg-green-50 text-green-700"
+                    : percentage >= 50
+                    ? "bg-yellow-50 text-yellow-700"
+                    : "bg-red-50 text-red-700"
+                }`}
+              >
+                <FaStar />
+                {matchLevel}
+              </span>
+            </div>
+
+            <p className="text-xs text-center text-gray-400 mt-5">
+              {usedFallback
+                ? "Basic keyword overlap score"
+                : "AI-powered resume and job compatibility score"}
             </p>
           </div>
 
-          {/* Score and Assessment */}
+          {/* Overall Assessment */}
+          <div className="xl:col-span-3 bg-white rounded-3xl border border-gray-100 shadow-sm p-7">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-11 h-11 rounded-xl bg-indigo-100 text-indigo-600 flex items-center justify-center">
+                <FaChartLine />
+              </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Overall Assessment
+                </h2>
 
-            {/* Match Score */}
+                <p className="text-sm text-gray-500">
+                  Your profile compatibility overview
+                </p>
+              </div>
+            </div>
 
-            <div className="bg-white rounded-2xl shadow-sm p-7 flex flex-col items-center justify-center">
+            <p className="text-gray-600 leading-8">
+              {result.overallAssessment ||
+                "No overall assessment available."}
+            </p>
 
-              <div
-                className={`w-40 h-40 rounded-full border-[12px] ${scoreColors.border} ${scoreColors.background} flex items-center justify-center transition-all duration-500`}
-              >
-                <div className="text-center">
-                  <h2 className={`text-4xl font-bold ${scoreColors.text}`}>
-                    {score}%
+            {result.recommendation && (
+              <div className="mt-7 bg-purple-50 border border-purple-100 rounded-2xl p-5">
+                <div className="flex items-center gap-2 mb-3">
+                  <FaLightbulb className="text-purple-600" />
+
+                  <h3 className="font-bold text-purple-800">
+                    Recommendation
+                  </h3>
+                </div>
+
+                <p className="text-sm text-gray-700 leading-7">
+                  {result.recommendation}
+                </p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Skills Comparison */}
+        <section className="grid lg:grid-cols-2 gap-6 mb-7">
+
+          {/* Matching Skills */}
+          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-7">
+            <div className="flex items-center justify-between gap-3 mb-6">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-green-100 text-green-600 flex items-center justify-center">
+                  <FaCheckCircle />
+                </div>
+
+                <div>
+                  <h2 className="text-xl font-bold text-gray-900">
+                    Matching Skills
                   </h2>
 
                   <p className="text-sm text-gray-500">
-                    Match Score
+                    Skills aligned with the job.
                   </p>
                 </div>
               </div>
 
-              <span
-                className={`mt-5 px-4 py-2 rounded-full text-sm font-semibold ${scoreColors.background} ${scoreColors.text}`}
-              >
-                {scoreColors.label}
+              <span className="bg-green-50 text-green-700 rounded-full px-3 py-1 text-sm font-bold">
+                {matchedSkills.length}
               </span>
-
-              <p className="text-gray-500 text-sm mt-3 text-center">
-                Resume compatibility with the job description
-              </p>
             </div>
 
-            {/* Overall Assessment */}
-
-            <div className="md:col-span-2 bg-white rounded-2xl shadow-sm p-7">
-
-              <div className="flex items-center gap-3 mb-4">
-                <FaChartLine className="text-purple-600 text-xl" />
-
-                <h2 className="text-xl font-bold text-gray-800">
-                  Overall Assessment
-                </h2>
-              </div>
-
-              <p className="text-gray-600 leading-7">
-                {overallAssessment || "No assessment available."}
-              </p>
-
-              <div className="mt-6 p-4 rounded-xl bg-purple-50">
-                <h3 className="font-semibold text-purple-800 mb-2">
-                  Recommendation
-                </h3>
-
-                <p className="text-gray-700">
-                  {recommendation || "No recommendation available."}
-                </p>
-              </div>
-
-            </div>
-          </div>
-
-          {/* Matched and Missing Skills */}
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-
-            <div className="bg-white rounded-2xl shadow-sm p-6">
-              <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-5">
-                <FaCheckCircle className="text-green-500" />
-                Matched Skills
-              </h2>
-
+            <div className="flex flex-wrap gap-2">
               {matchedSkills.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {matchedSkills.map((skill, index) => (
-                    <span
-                      key={index}
-                      className="px-3 py-2 rounded-lg bg-green-50 text-green-700 text-sm"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
+                matchedSkills.map((skill, index) => (
+                  <span
+                    key={index}
+                    className="px-4 py-2 bg-green-50 border border-green-100 text-green-700 rounded-full text-sm font-semibold"
+                  >
+                    <FaCheckCircle className="inline mr-2" />
+                    {skill}
+                  </span>
+                ))
               ) : (
-                <p className="text-gray-500">
-                  No matched skills identified.
+                <p className="text-sm text-gray-500">
+                  No matching keywords identified.
                 </p>
               )}
             </div>
-
-            <div className="bg-white rounded-2xl shadow-sm p-6">
-              <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-5">
-                <FaTimesCircle className="text-red-500" />
-                Missing Skills
-              </h2>
-
-              {missingSkills.length > 0 ? (
-                <div className="flex flex-wrap gap-2">
-                  {missingSkills.map((skill, index) => (
-                    <span
-                      key={index}
-                      className="px-3 py-2 rounded-lg bg-red-50 text-red-700 text-sm"
-                    >
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-gray-500">
-                  No missing skills identified.
-                </p>
-              )}
-            </div>
-
           </div>
 
-          {/* Experience and Strengths */}
+          {/* Missing Skills */}
+          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-7">
+            <div className="flex items-center justify-between gap-3 mb-6">
+              <div className="flex items-center gap-3">
+                <div className="w-11 h-11 rounded-xl bg-red-100 text-red-600 flex items-center justify-center">
+                  <FaTimesCircle />
+                </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
+                <div>
+                  <h2 className="text-xl font-bold text-gray-900">
+                    Missing Skills / Keywords
+                  </h2>
 
-            <div className="bg-white rounded-2xl shadow-sm p-6">
-              <h2 className="text-lg font-bold text-gray-800 mb-5">
+                  <p className="text-sm text-gray-500">
+                    Potential areas to develop.
+                  </p>
+                </div>
+              </div>
+
+              <span className="bg-red-50 text-red-700 rounded-full px-3 py-1 text-sm font-bold">
+                {missingSkills.length}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {missingSkills.length > 0 ? (
+                missingSkills.map((skill, index) => (
+                  <span
+                    key={index}
+                    className="px-4 py-2 bg-red-50 border border-red-100 text-red-700 rounded-full text-sm font-semibold"
+                  >
+                    <FaTimesCircle className="inline mr-2" />
+                    {skill}
+                  </span>
+                ))
+              ) : (
+                <p className="text-sm text-gray-500">
+                  No missing keywords identified.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Relevant Experience */}
+        <section className="bg-white rounded-3xl border border-gray-100 shadow-sm p-7 mb-7">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="w-11 h-11 rounded-xl bg-blue-100 text-blue-600 flex items-center justify-center">
+              <FaBriefcase />
+            </div>
+
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">
                 Relevant Experience
               </h2>
 
-              <ul className="space-y-3">
-                {relevantExperience.map((item, index) => (
-                  <li
-                    key={index}
-                    className="flex gap-3 text-gray-600"
-                  >
-                    <FaBriefcase className="text-purple-500 mt-1 shrink-0" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
+              <p className="text-sm text-gray-500">
+                Experience identified as relevant to the job.
+              </p>
+            </div>
+          </div>
 
-              {relevantExperience.length === 0 && (
-                <p className="text-gray-500">
-                  No relevant experience identified.
+          {relevantExperience.length > 0 ? (
+            <div className="space-y-3">
+              {relevantExperience.map((item, index) => (
+                <div
+                  key={index}
+                  className="flex items-start gap-4 bg-blue-50/70 border border-blue-100 rounded-xl p-4"
+                >
+                  <FaCheckCircle className="text-blue-600 mt-1 shrink-0" />
+
+                  <p className="text-sm text-gray-700 leading-7">
+                    {item}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="text-sm text-gray-500">
+              No relevant experience details available.
+            </p>
+          )}
+        </section>
+
+        {/* Strengths and Improvements */}
+        <section className="grid lg:grid-cols-2 gap-6 mb-7">
+
+          {/* Strengths */}
+          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-7">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-11 h-11 rounded-xl bg-green-100 text-green-600 flex items-center justify-center">
+                <FaCheckCircle />
+              </div>
+
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Your Strengths
+                </h2>
+
+                <p className="text-sm text-gray-500">
+                  Positive aspects of your profile.
                 </p>
-              )}
+              </div>
             </div>
 
-            <div className="bg-white rounded-2xl shadow-sm p-6">
-              <h2 className="text-lg font-bold text-gray-800 mb-5">
-                Your Strengths
-              </h2>
-
-              <ul className="space-y-3">
+            {strengths.length > 0 ? (
+              <div className="space-y-3">
                 {strengths.map((item, index) => (
-                  <li
-                    key={index}
-                    className="flex gap-3 text-gray-600"
-                  >
+                  <div key={index} className="flex gap-3 items-start">
                     <FaCheckCircle className="text-green-500 mt-1 shrink-0" />
-                    {item}
-                  </li>
+
+                    <p className="text-sm text-gray-700 leading-7">
+                      {item}
+                    </p>
+                  </div>
                 ))}
-              </ul>
-
-              {strengths.length === 0 && (
-                <p className="text-gray-500">
-                  No strengths identified.
-                </p>
-              )}
-            </div>
-
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500">
+                No strengths available.
+              </p>
+            )}
           </div>
 
           {/* Improvements */}
+          <div className="bg-white rounded-3xl border border-gray-100 shadow-sm p-7">
+            <div className="flex items-center gap-3 mb-6">
+              <div className="w-11 h-11 rounded-xl bg-yellow-100 text-yellow-600 flex items-center justify-center">
+                <FaLightbulb />
+              </div>
 
-          <div className="bg-white rounded-2xl shadow-sm p-6 mb-8">
+              <div>
+                <h2 className="text-xl font-bold text-gray-900">
+                  Areas for Improvement
+                </h2>
 
-            <h2 className="text-lg font-bold text-gray-800 flex items-center gap-2 mb-5">
-              <FaLightbulb className="text-yellow-500" />
-              Areas to Improve
-            </h2>
+                <p className="text-sm text-gray-500">
+                  Ways to improve your job alignment.
+                </p>
+              </div>
+            </div>
 
-            <ul className="space-y-3">
-              {improvements.map((item, index) => (
-                <li
-                  key={index}
-                  className="flex gap-3 text-gray-600"
-                >
-                  <span className="text-purple-600 font-bold">
-                    {index + 1}.
-                  </span>
+            {improvements.length > 0 ? (
+              <div className="space-y-3">
+                {improvements.map((item, index) => (
+                  <div key={index} className="flex gap-3 items-start">
+                    <FaLightbulb className="text-yellow-500 mt-1 shrink-0" />
 
-                  {item}
-                </li>
-              ))}
-            </ul>
-
-            {improvements.length === 0 && (
-              <p className="text-gray-500">
+                    <p className="text-sm text-gray-700 leading-7">
+                      {item}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500">
                 No improvement suggestions available.
               </p>
             )}
-
           </div>
+        </section>
 
-          {/* Bottom Button */}
+        {/* Final Assessment */}
+        <section className="relative overflow-hidden bg-gradient-to-r from-[#5427C8] to-[#8870F0] text-white rounded-3xl p-7 sm:p-9 shadow-lg shadow-purple-200 mb-7">
+          <div className="absolute -right-12 -top-20 w-64 h-64 rounded-full bg-white/10" />
 
-          <div className="flex justify-center pb-8">
-            <button
-              onClick={() => navigate("/resume")}
-              className="px-8 py-3 bg-purple-600 hover:bg-purple-700 text-white rounded-xl font-semibold transition"
-            >
-              Analyze Another Resume
-            </button>
+          <div className="relative z-10 flex flex-col sm:flex-row items-start gap-5">
+            <div className="w-14 h-14 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0">
+              <FaGraduationCap />
+            </div>
+
+            <div>
+              <p className="text-purple-100 text-xs font-bold tracking-widest">
+                FINAL JOB COMPATIBILITY ASSESSMENT
+              </p>
+
+              <h2 className="text-2xl sm:text-3xl font-bold mt-2">
+                {matchLevel}
+              </h2>
+
+              <p className="text-purple-100 mt-3 leading-7 max-w-3xl">
+                {usedFallback
+                  ? "This percentage represents keyword overlap only. Review the matched and missing keywords, and manually assess your suitability for the role."
+                  : result.recommendation ||
+                    "Review the suggestions above to improve your alignment with the job requirements."}
+              </p>
+            </div>
           </div>
+        </section>
 
+        {/* Bottom Actions */}
+        <div className="flex flex-col sm:flex-row gap-4 justify-between items-center pb-6">
+          <p className="text-sm text-gray-400">
+            InterviewAce AI · Job Match Report
+          </p>
+
+          <button
+            onClick={() => navigate("/resume")}
+            className="flex items-center gap-2 bg-purple-600 text-white px-6 py-3 rounded-xl font-semibold hover:bg-purple-700 transition"
+          >
+            Analyze Another Job
+            <FaArrowRight />
+          </button>
         </div>
+
       </main>
     </div>
   );
-};
+}
 
 export default JobMatchResult;

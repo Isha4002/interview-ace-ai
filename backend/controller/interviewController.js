@@ -2,6 +2,37 @@
 const model = require("../config/gemini");
 const User = require("../models/User");
 
+const fallbackQuestions = {
+  "Frontend Developer": [
+    "What is the difference between HTML, CSS and JavaScript?",
+    "Explain the Virtual DOM in React.",
+    "What are React hooks? Explain useState and useEffect.",
+    "What is the difference between let, const and var?",
+    "How do you improve React application performance?",
+  ],
+  "Backend Developer": [
+    "What is a REST API? Explain its HTTP methods.",
+    "What is middleware in Node.js and Express?",
+    "Explain SQL vs NoSQL databases.",
+    "How does JWT authentication work?",
+    "How do you handle errors in Express?",
+  ],
+  "Full Stack Developer": [
+    "Explain the architecture of a MERN stack application.",
+    "How does React communicate with an Express backend?",
+    "What is authentication versus authorization?",
+    "How do you manage state in React?",
+    "How would you deploy a full-stack application?",
+  ],
+  "Data Scientist": [
+    "Explain supervised and unsupervised learning.",
+    "What is overfitting and how can you prevent it?",
+    "Explain classification versus regression.",
+    "How does a decision tree work?",
+    "What is feature engineering?",
+  ],
+};
+
 const parseGeminiJSON = (text) => {
   const cleaned = text
     .replace(/```json/gi, "")
@@ -11,8 +42,7 @@ const parseGeminiJSON = (text) => {
   return JSON.parse(cleaned);
 };
 
-
-const generateWithRetry = async (prompt, retries = 3) => {
+const generateWithRetry = async (prompt, retries = 2) => {
   for (let attempt = 0; attempt < retries; attempt++) {
     try {
       return await model.generateContent(prompt);
@@ -25,7 +55,7 @@ const generateWithRetry = async (prompt, retries = 3) => {
         throw error;
       }
 
-      const delay = 2000 * Math.pow(2, attempt);
+      const delay = 1500 * Math.pow(2, attempt);
 
       console.log(`Gemini busy. Retrying in ${delay / 1000}s...`);
 
@@ -33,7 +63,6 @@ const generateWithRetry = async (prompt, retries = 3) => {
     }
   }
 };
-
 
 const generateInterview = async (req, res) => {
   try {
@@ -64,17 +93,42 @@ Return only JSON:
 }
 `;
 
-    const result = await generateWithRetry(prompt);
-    const data = parseGeminiJSON(result.response.text());
+    try {
+      const result = await generateWithRetry(prompt);
+      const data = parseGeminiJSON(result.response.text());
 
-    if (!Array.isArray(data.questions) || data.questions.length !== 5) {
-      throw new Error("Invalid questions returned by AI");
+      if (
+        !Array.isArray(data.questions) ||
+        data.questions.length !== 5 ||
+        !data.questions.every((q) => typeof q === "string")
+      ) {
+        throw new Error("Invalid questions returned by AI");
+      }
+
+      return res.json({
+        success: true,
+        questions: data.questions,
+        usedFallback: false,
+      });
+    } catch (aiError) {
+      console.error("Gemini interview generation unavailable:", aiError.message);
+
+      const questions =
+        fallbackQuestions[role] ||
+        fallbackQuestions["Frontend Developer"];
+
+      return res.json({
+        success: true,
+        questions,
+        usedFallback: true,
+        notice:
+          "Gemini is unavailable. These are predefined interview questions.",
+      });
     }
-
-    res.json({ success: true, questions: data.questions });
   } catch (error) {
     console.error("Generate interview:", error.message);
-    res.status(500).json({
+
+    return res.status(500).json({
       success: false,
       message: "Could not generate questions",
     });
@@ -111,21 +165,60 @@ Return only JSON:
 Score must be between 0 and 10.
 `;
 
-    const result = await model.generateContent(prompt);
-    const evaluation = parseGeminiJSON(result.response.text());
+    try {
+      const result = await model.generateContent(prompt);
+      const evaluation = parseGeminiJSON(result.response.text());
 
-    if (
-      typeof evaluation.score !== "number" ||
-      evaluation.score < 0 ||
-      evaluation.score > 10
-    ) {
-      throw new Error("Invalid evaluation score");
+      if (
+        typeof evaluation.score !== "number" ||
+        evaluation.score < 0 ||
+        evaluation.score > 10
+      ) {
+        throw new Error("Invalid evaluation score");
+      }
+
+      return res.json({
+        success: true,
+        evaluation,
+        usedFallback: false,
+      });
+    } catch (aiError) {
+      console.error("Gemini evaluation unavailable:", aiError.message);
+
+      const wordCount = answer.trim().split(/\s+/).filter(Boolean).length;
+
+      let score = 0;
+
+      if (wordCount >= 10) score = 4;
+      if (wordCount >= 25) score = 6;
+      if (wordCount >= 50) score = 8;
+      if (wordCount >= 100) score = 9;
+
+      return res.json({
+        success: true,
+        usedFallback: true,
+        evaluation: {
+          score,
+          maxScore: 10,
+          strengths: [
+            wordCount >= 25
+              ? "You provided a reasonably detailed response."
+              : "You attempted the interview question.",
+          ],
+          improvements: [
+            "Explain the technical concept in more detail.",
+            "Include a practical example.",
+          ],
+          feedback:
+            `Your answer contains ${wordCount} words. ` +
+            "This fallback checks answer length only and does not assess technical correctness.",
+        },
+      });
     }
-
-    res.json({ success: true, evaluation });
   } catch (error) {
     console.error("Evaluate answer:", error.message);
-    res.status(500).json({
+
+    return res.status(500).json({
       success: false,
       message: "Could not evaluate answer",
     });
@@ -147,13 +240,14 @@ const completeInterview = async (req, res) => {
       });
     }
 
-    res.json({
+    return res.json({
       success: true,
       mockInterviews: user.mockInterviews,
     });
   } catch (error) {
     console.error("Complete interview:", error.message);
-    res.status(500).json({
+
+    return res.status(500).json({
       success: false,
       message: "Could not save interview",
     });

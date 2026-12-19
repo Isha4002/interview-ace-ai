@@ -1,6 +1,263 @@
 
 const model = require("../config/gemini");
 const pdfParse = require("pdf-parse");
+const User = require("../models/User");
+
+// ==========================================
+// RULE-BASED RESUME ANALYSIS
+// ==========================================
+
+const buildRuleBasedResumeAnalysis = (resumeText) => {
+  const text = resumeText.toLowerCase();
+
+  const skillsList = [
+    "javascript", "typescript", "react", "node.js", "express",
+    "mongodb", "sql", "python", "java", "c++", "html", "css",
+    "docker", "aws", "git", "rest api", "machine learning",
+    "pandas", "numpy", "flask", "spring boot", "linux", "kubernetes"
+  ];
+
+  const skills = skillsList.filter((skill) => text.includes(skill));
+
+  const sections = {
+    education: /education|b\.?tech|bachelor|degree|university|college/.test(text),
+    experience: /experience|internship|worked|employment/.test(text),
+    projects: /projects|project/.test(text),
+    skills: /skills|technical skills|technologies/.test(text)
+  };
+
+  const present = Object.values(sections).filter(Boolean).length;
+
+  const atsScore = Math.min(
+    85,
+    Math.max(35, 35 + present * 10 + Math.min(skills.length, 10))
+  );
+
+  const strengths = [];
+
+  if (sections.education) {
+    strengths.push("An education section was detected.");
+  }
+
+  if (sections.projects) {
+    strengths.push("A projects section was detected.");
+  }
+
+  if (skills.length) {
+    strengths.push(
+      `Technical skills detected: ${skills.slice(0, 8).join(", ")}.`
+    );
+  }
+
+  if (!strengths.length) {
+    strengths.push(
+      "Resume text was extracted and is ready for manual review."
+    );
+  }
+
+  const weaknesses = Object.entries(sections)
+    .filter(([, found]) => !found)
+    .map(([name]) => `A clearly labelled ${name} section was not detected.`);
+
+  if (!weaknesses.length) {
+    weaknesses.push(
+      "Review formatting and consistency manually; keyword checks cannot assess visual layout."
+    );
+  }
+
+  return {
+    atsScore,
+    summary:
+      "Rule-based resume check completed because AI analysis was unavailable. This result checks extracted text, common section headings and technical keywords; it is not an AI or full ATS evaluation.",
+    strengths,
+    weaknesses,
+    skills,
+    missingSkills: [],
+    suggestions: [
+      "Tailor the skills and project descriptions to each job description.",
+      "Use measurable outcomes and action verbs in project and experience bullets.",
+      "Check the PDF layout, spelling, dates and contact details manually."
+    ],
+    sectionAnalysis: {
+      education: sections.education
+        ? "An education-related heading or degree keyword was detected."
+        : "No clear education heading or degree keyword was detected.",
+      experience: sections.experience
+        ? "Experience-related wording was detected."
+        : "No clear experience or internship wording was detected.",
+      projects: sections.projects
+        ? "A projects heading was detected."
+        : "No clear projects heading was detected.",
+      skills: sections.skills
+        ? `A skills heading was detected. Keywords found: ${skills.join(", ") || "none"}.`
+        : "No clear skills heading was detected."
+    },
+    analysisType: "rule-based-fallback"
+  };
+};
+
+// ==========================================
+// RULE-BASED JOB MATCHING
+// ==========================================
+
+const buildRuleBasedJobMatch = (resumeText, jobDescription) => {
+  const skillAliases = {
+    "JavaScript": ["javascript", "js"],
+    "TypeScript": ["typescript", "ts"],
+    "React": ["react", "react.js"],
+    "Node.js": ["node.js", "nodejs"],
+    "Express.js": ["express", "express.js"],
+    "MongoDB": ["mongodb"],
+    "SQL": ["sql", "mysql", "postgresql", "postgres"],
+    "Python": ["python"],
+    "Java": ["java"],
+    "C++": ["c++"],
+    "HTML": ["html"],
+    "CSS": ["css"],
+    "Docker": ["docker", "containerization"],
+    "AWS": ["aws", "amazon web services"],
+    "Git": ["git", "github"],
+    "REST APIs": ["rest api", "rest apis", "restful api", "restful apis"],
+    "Machine Learning": ["machine learning", "ml"],
+    "Pandas": ["pandas"],
+    "NumPy": ["numpy"],
+    "Flask": ["flask"],
+    "Spring Boot": ["spring boot"],
+    "Linux": ["linux"],
+    "Kubernetes": ["kubernetes", "k8s"],
+    "Data Structures and Algorithms": [
+      "data structures and algorithms",
+      "data structures",
+      "algorithms",
+      "dsa"
+    ],
+    "DBMS": ["dbms", "database management systems"],
+    "Operating Systems": ["operating systems", "operating system", "os"],
+    "Computer Networks": ["computer networks", "networking"],
+    "OOP": ["oops", "object oriented programming", "oop"],
+    "System Design": ["system design"],
+    "Redis": ["redis"],
+    "GraphQL": ["graphql"],
+    "Next.js": ["next.js", "nextjs"],
+    "Tailwind CSS": ["tailwind css", "tailwind"],
+    "Vite": ["vite"],
+    "Figma": ["figma"],
+    "Jest": ["jest"],
+    "C": ["c programming"],
+    "PHP": ["php"],
+    "Django": ["django"],
+    "Azure": ["azure"],
+    "Google Cloud": ["google cloud", "gcp"],
+    "CI/CD": ["ci/cd", "continuous integration", "continuous deployment"],
+    "Agile": ["agile", "scrum"]
+  };
+
+  const normalize = (value) =>
+    value.toLowerCase().replace(/\s+/g, " ").trim();
+
+  const containsTerm = (text, term) => {
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+    const pattern = new RegExp(
+      `(^|[^a-z0-9])${escaped}($|[^a-z0-9])`,
+      "i"
+    );
+
+    return pattern.test(text);
+  };
+
+  const resume = normalize(resumeText);
+  const job = normalize(jobDescription);
+
+  // Extract recognized technical skills from the job description.
+  const requiredSkills = Object.entries(skillAliases)
+    .filter(([, aliases]) =>
+      aliases.some((alias) => containsTerm(job, alias))
+    )
+    .map(([skill]) => skill);
+
+  // Check which required skills appear in the resume.
+  const matchedSkills = requiredSkills.filter((skill) =>
+    skillAliases[skill].some((alias) =>
+      containsTerm(resume, alias)
+    )
+  );
+
+  const missingSkills = requiredSkills.filter(
+    (skill) => !matchedSkills.includes(skill)
+  );
+
+  // Calculate using ALL identified required skills.
+  const matchPercentage =
+    requiredSkills.length === 0
+      ? 0
+      : Math.round(
+          (matchedSkills.length / requiredSkills.length) * 100
+        );
+
+  let overallAssessment;
+
+  if (requiredSkills.length === 0) {
+    overallAssessment =
+      "No recognized technical skills were identified in the job description. A reliable keyword match score cannot be calculated.";
+  } else if (matchPercentage >= 80) {
+    overallAssessment =
+      "Strong technical keyword alignment. Review the candidate's projects and experience to verify practical proficiency.";
+  } else if (matchPercentage >= 60) {
+    overallAssessment =
+      "Good technical keyword alignment, with some requirements not evidenced in the resume.";
+  } else if (matchPercentage >= 40) {
+    overallAssessment =
+      "Moderate technical keyword alignment. Several job requirements are not evidenced in the resume.";
+  } else {
+    overallAssessment =
+      "Low technical keyword alignment. The resume does not currently demonstrate many of the identified job requirements.";
+  }
+
+  return {
+    matchPercentage,
+
+    overallAssessment:
+      overallAssessment +
+      " This is a rule-based technical keyword comparison, not an AI hiring assessment.",
+
+    matchedSkills,
+    missingSkills,
+
+    relevantExperience: [
+      "Review the candidate's projects and experience manually to verify practical use of the matched skills."
+    ],
+
+    strengths: matchedSkills.length
+      ? [
+          `Technical skills found in both the resume and job description: ${matchedSkills.join(", ")}.`
+        ]
+      : [
+          "No matching recognized technical skills were identified."
+        ],
+
+    improvements: [
+      ...missingSkills.slice(0, 8).map(
+        (skill) =>
+          `If you genuinely have experience with ${skill}, demonstrate it through a project or experience bullet.`
+      ),
+      "Include measurable outcomes and specific examples of technical work."
+    ],
+
+    recommendation:
+      "Use this score as a technical keyword checklist only. It does not establish actual proficiency or predict hiring outcomes.",
+
+    analysisType: "rule-based-fallback",
+    scoreBasis:
+      "Matched recognized technical skills divided by all recognized technical skills in the job description.",
+    totalRequiredSkills: requiredSkills.length,
+    totalMatchedSkills: matchedSkills.length
+  };
+};
+
+// ==========================================
+// ANALYZE UPLOADED RESUME
+// ==========================================
 
 const analyzeResume = async (req, res) => {
   try {
@@ -13,7 +270,6 @@ const analyzeResume = async (req, res) => {
 
     console.log("Resume received:", req.file.originalname);
 
-    // Extract PDF text
     const pdfData = await pdfParse(req.file.buffer);
     const resumeText = pdfData.text.trim();
 
@@ -22,7 +278,8 @@ const analyzeResume = async (req, res) => {
     if (!resumeText || resumeText.length < 50) {
       return res.status(400).json({
         success: false,
-        message: "Could not extract sufficient text. Please upload a text-based PDF."
+        message:
+          "Could not extract sufficient text. Please upload a text-based PDF."
       });
     }
 
@@ -70,7 +327,9 @@ ${limitedResumeText}
       model.generateContent(prompt),
       new Promise((_, reject) =>
         setTimeout(
-          () => reject(new Error("Gemini request timed out after 100 seconds.")),
+          () => reject(
+            new Error("Gemini request timed out after 100 seconds.")
+          ),
           100000
         )
       )
@@ -105,6 +364,29 @@ ${limitedResumeText}
   } catch (error) {
     console.error("Resume Analysis Error:", error);
 
+    try {
+      if (req.file?.buffer) {
+        const pdfData = await pdfParse(req.file.buffer);
+        const resumeText = (pdfData.text || "").trim();
+
+        if (resumeText.length >= 50) {
+          return res.status(200).json({
+            success: true,
+            usedFallback: true,
+            notice:
+              "AI is unavailable. This is a basic rule-based check, not an AI ATS evaluation.",
+            fileName: req.file.originalname,
+            analysis: buildRuleBasedResumeAnalysis(resumeText)
+          });
+        }
+      }
+    } catch (fallbackError) {
+      console.error(
+        "Rule-based resume fallback failed:",
+        fallbackError.message
+      );
+    }
+
     return res.status(500).json({
       success: false,
       message: error.message || "Resume analysis failed."
@@ -112,10 +394,10 @@ ${limitedResumeText}
   }
 };
 
+// ==========================================
+// SAVE RESUME ANALYSIS
+// ==========================================
 
-const User = require("../models/User");
-
-// Save resume analysis
 const saveResumeAnalysis = async (req, res) => {
   try {
     const { fileName, analysis } = req.body;
@@ -145,7 +427,7 @@ const saveResumeAnalysis = async (req, res) => {
       skills: analysis.skills,
       missingSkills: analysis.missingSkills,
       suggestions: analysis.suggestions,
-      sectionAnalysis: analysis.sectionAnalysis,
+      sectionAnalysis: analysis.sectionAnalysis
     });
 
     await user.save();
@@ -166,7 +448,10 @@ const saveResumeAnalysis = async (req, res) => {
   }
 };
 
-// Get resume analysis history
+// ==========================================
+// GET RESUME ANALYSIS HISTORY
+// ==========================================
+
 const getResumeHistory = async (req, res) => {
   try {
     const user = await User.findById(req.user._id)
@@ -198,6 +483,9 @@ const getResumeHistory = async (req, res) => {
   }
 };
 
+// ==========================================
+// MATCH RESUME WITH JOB DESCRIPTION
+// ==========================================
 
 const matchResumeToJob = async (req, res) => {
   try {
@@ -213,11 +501,11 @@ const matchResumeToJob = async (req, res) => {
     if (!jobDescription || jobDescription.trim().length < 50) {
       return res.status(400).json({
         success: false,
-        message: "Please provide a valid job description of at least 50 characters."
+        message:
+          "Please provide a valid job description of at least 50 characters."
       });
     }
 
-    // Extract resume text
     const pdfData = await pdfParse(req.file.buffer);
     const resumeText = pdfData.text.trim();
 
@@ -279,7 +567,9 @@ ${jobDescription.trim().slice(0, 10000)}
       model.generateContent(prompt),
       new Promise((_, reject) =>
         setTimeout(
-          () => reject(new Error("Job matching request timed out after 90 seconds.")),
+          () => reject(
+            new Error("Job matching request timed out after 90 seconds.")
+          ),
           90000
         )
       )
@@ -312,6 +602,32 @@ ${jobDescription.trim().slice(0, 10000)}
   } catch (error) {
     console.error("Job Matching Error:", error);
 
+    try {
+      if (req.file?.buffer && req.body?.jobDescription) {
+        const pdfData = await pdfParse(req.file.buffer);
+        const resumeText = (pdfData.text || "").trim();
+
+        if (resumeText.length >= 50) {
+          return res.status(200).json({
+            success: true,
+            usedFallback: true,
+            notice:
+              "AI is unavailable. This is a basic keyword comparison, not an AI job-fit assessment.",
+            fileName: req.file.originalname,
+            matchingResult: buildRuleBasedJobMatch(
+              resumeText,
+              req.body.jobDescription
+            )
+          });
+        }
+      }
+    } catch (fallbackError) {
+      console.error(
+        "Rule-based job-match fallback failed:",
+        fallbackError.message
+      );
+    }
+
     return res.status(500).json({
       success: false,
       message: error.message || "Job matching failed."
@@ -319,4 +635,13 @@ ${jobDescription.trim().slice(0, 10000)}
   }
 };
 
-module.exports = { analyzeResume, saveResumeAnalysis, getResumeHistory, matchResumeToJob };
+// ==========================================
+// EXPORT CONTROLLERS
+// ==========================================
+
+module.exports = {
+  analyzeResume,
+  saveResumeAnalysis,
+  getResumeHistory,
+  matchResumeToJob
+};

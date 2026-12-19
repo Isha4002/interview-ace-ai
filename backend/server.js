@@ -12,6 +12,7 @@ const authRoutes = require("./routes/authRoutes");
 const interviewRoutes = require("./routes/interviewRoutes");
 const quizRoutes = require("./routes/quizRoutes");
 const resumeRoutes = require("./routes/resumeRoutes");
+const problemRoutes = require("./routes/problemRoutes");
 
 const app = express();
 
@@ -34,6 +35,7 @@ app.use("/api/auth", authRoutes);
 app.use("/api/interview", interviewRoutes);
 app.use("/api/quiz", quizRoutes);
 app.use("/api/resume", resumeRoutes);
+app.use("/api/problems", problemRoutes);
 
 const startServer = async () => {
   try {
